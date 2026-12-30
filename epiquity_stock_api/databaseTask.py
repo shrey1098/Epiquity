@@ -1,44 +1,23 @@
-import json
-from bs4 import BeautifulSoup
-from requests_html import HTMLSession 
 import pandas as pd
+import yfinance as yf
 
-nseStocksData = pd.read_csv('nseStocksData.csv')
-yahooFinanceSymbols = nseStocksData['yahooFinanceSymbol']
-yahooFinanceSymbols = yahooFinanceSymbols.tolist()
+STOCKS_CSV = 'nseStocksData.csv'
 
 
 def add_sector_industry():
-    for i in yahooFinanceSymbols:
-       try:
-           session = HTMLSession()
-           url = 'https://finance.yahoo.com/quote/' + i + '/profile'
-           r = session.get(url)
-           soup = BeautifulSoup(r.html.html, 'html.parser').find_all("span", {"class": 'Fw(600)'})
-           details=[]
-           for j in soup:
-               if ',' in j.text or j.text == '':
-                   pass
-               else:
-                   details.append(j.text)
-           # get row from nseStocksData.csv with the corresponding yahooFinanceSymbol update the row with the details
+    """
+    Look up the sector and industry of every stock and save them to finaldata2.csv
+    """
+    stocks = pd.read_csv(STOCKS_CSV)
+    for row, symbol in stocks['yahooFinanceSymbol'].items():
+        info = yf.Ticker(symbol).info
+        if info.get('sector'):
+            stocks.loc[row, 'sector'] = info['sector']
+            stocks.loc[row, 'industry'] = info.get('industry')
+        else:
+            print('no sector found for', symbol)
+    stocks.to_csv('finaldata2.csv', index=False)
 
-           nseStocksData.loc[nseStocksData['yahooFinanceSymbol'] == i, 'sector'] = details[0]
-           nseStocksData.loc[nseStocksData['yahooFinanceSymbol'] == i, 'industry'] = details[1]
-           print(i, details)
-           nseStocksData.to_csv('finaldata2.csv', index=False)
-       except:
-          print("symbolnotFOund")
 
 def write_to_db():
-    nseStocksData = pd.read_csv('nseStocksData.csv')
-    nseStocksData = nseStocksData.fillna('')
-    nseStocksData = nseStocksData.to_dict(orient='records')
-    return nseStocksData
-
-
-
-
-
-
-
+    return pd.read_csv(STOCKS_CSV).fillna('').to_dict(orient='records')

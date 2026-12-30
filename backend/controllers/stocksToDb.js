@@ -1,25 +1,22 @@
 import { Stocks } from '../models/stocks.js';
-import fetch from 'node-fetch';
-import { stocksDictAllEndpoint } from '../stock_api_endpoints/endpoints.js';
+import { getStocksDictAllEndpoint, makeRequest } from '../stock_api_endpoints/endpoints.js';
 
-
-// add stocks data to db
-// TODO: add admin check
-const stocksToDb = async () => {
-    try{
-        //send request to http://127.0.0.1:8000/stocks/dict/all to get all stocks data
-        const response = await fetch(stocksDictAllEndpoint);
-        const data = await response.json();
-        //loop through all stocks data and add to db
-        for(let i = 0; i < data.length; i++){
-            const stock = new Stocks(data[i]);
-            await stock.save();
-            console.log('Stocks added to db', stock.name);
-        }
-    }
-    catch(error){
+// Load the stock list into the database. Safe to run again: existing stocks are updated.
+const stocksToDb = async (req, res) => {
+    try {
+        const { stocks } = await makeRequest(getStocksDictAllEndpoint(req.query.apiToken));
+        await Stocks.bulkWrite(stocks.map((stock) => ({
+            updateOne: {
+                filter: { yahooFinanceSymbol: stock.yahooFinanceSymbol },
+                update: { $set: stock },
+                upsert: true,
+            },
+        })));
+        return res.status(200).json({ message: 'Stocks added to db', count: await Stocks.countDocuments() });
+    } catch (error) {
         console.error(error);
+        return res.status(502).json({ message: 'Could not load stocks' });
     }
-}
-export {stocksToDb as stocksToDb};
+};
 
+export { stocksToDb };

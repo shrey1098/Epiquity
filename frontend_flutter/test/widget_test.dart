@@ -1,30 +1,47 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'package:frontend_flutter/main.dart';
+import 'package:frontend_flutter/screens/technicals.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  testWidgets('a new user sees sign-in and no token is stored', (tester) async {
+    final calls = <String>[];
+    const MethodChannel('plugins.it_nomads.com/flutter_secure_storage')
+        .setMockMethodCallHandler((call) async {
+      calls.add(call.method);
+      return null;
+    });
     await tester.pumpWidget(const EpiquityApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Register with google'), findsOneWidget);
+    expect(calls, ['read']);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('an indicator explains its signal when tapped', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: IndicatorTile(name: 'MACD', indicator: {
+          'value': null,
+          'reason': 'Not enough price history.',
+          'status': 'No signal',
+        }),
+      ),
+    ));
+    expect(find.text('Not enough price history.'), findsNothing);
+    await tester.tap(find.text('MACD'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not enough price history.'), findsOneWidget);
+    expect(find.text('Why "No signal"?'), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('strong signals are coloured like normal ones', () {
+    expect(signalColor('Strong Buy'), Colors.green);
+    expect(signalColor('Strong Sell'), Colors.red);
+    expect(signalColor('No signal'), Colors.grey);
   });
 }

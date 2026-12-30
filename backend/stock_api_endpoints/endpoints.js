@@ -1,22 +1,20 @@
 import fetch from "node-fetch";
+import { config } from "../config.js";
 
-const url = 'http://13.233.146.148';
-const stocksDictAllEndpoint = url + '/stocks/dict/all';
+const getStocksApiEndpoint = (symbol, operation) =>
+    `${config.stockApiUrl}/api/stocks/${encodeURIComponent(symbol)}/${operation}`;
 
-const getStocksApiEndpoint = function (symbol, operation, url='http://13.233.146.148'){
-    return url + '/api/stocks/' + symbol + '/' + operation;
-}
+const getStocksDictAllEndpoint = (apiToken) =>
+    `${config.stockApiUrl}/stocks/dict/all?apiToken=${encodeURIComponent(apiToken)}`;
 
-const makeRequest = async function (url, method, body){
-    const request = await fetch(url, {
-        method: method,
-        body: body,
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    });
-    const response = await request.json();
-    return response;
-}
-export {stocksDictAllEndpoint, getStocksApiEndpoint, makeRequest};
+const makeRequest = async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) {
+        const error = new Error(`Stock API returned ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+    return response.json();
+};
 
+export { getStocksDictAllEndpoint, getStocksApiEndpoint, makeRequest };

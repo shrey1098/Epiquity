@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:floating_frosted_bottom_bar/floating_frosted_bottom_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../config.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'stockScreen.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -108,7 +109,7 @@ class Watchlist extends StatefulWidget {
 class _WatchlistState extends State<Watchlist> {
   final storage = FlutterSecureStorage();
   var apiToken;
-  late final Future watchlist;
+  Future? watchlist;
 
   _getToken() async {
     await storage.read(key: 'token').then((value) {
@@ -130,7 +131,7 @@ class _WatchlistState extends State<Watchlist> {
   _getWatchlist() async {
     var response = await http.get(
       Uri.parse(
-          'http://ec2-3-7-65-38.ap-south-1.compute.amazonaws.com:3000/api/watchlist?apiToken=$apiToken'),
+          '$apiUrl/api/watchlist?apiToken=$apiToken'),
     );
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
@@ -278,7 +279,7 @@ class _HomeState extends State<Home> {
 
   _getNIFTYPrice() async {
     final response = await http.get(Uri.parse(
-        'http://ec2-3-7-65-38.ap-south-1.compute.amazonaws.com:3000/api/stockdata/price?symbol=^NSEI&apiToken=$apiToken'));
+        '$apiUrl/api/stockdata/price?symbol=^NSEI&apiToken=$apiToken'));
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
       return data;
@@ -363,7 +364,7 @@ class _HomeState extends State<Home> {
                   suggestionsCallback: (pattern) async {
                     if (pattern.length >= 3) {
                       final response = await http.get(Uri.parse(
-                          'http://ec2-3-7-65-38.ap-south-1.compute.amazonaws.com:3000/api/search?q=$pattern&apiToken=$apiToken'));
+                          '$apiUrl/api/search?q=$pattern&apiToken=$apiToken'));
                       final stocks = json.decode(response.body);
                       if (kIsWeb) {
                         for (var i = 0; i < stocks.length; i++) {

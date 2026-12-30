@@ -1,0 +1,78 @@
+import io
+import json
+from urllib.error import HTTPError
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+import app
+import util_financials
+import util_stocks
+from test_technicals import random_walk
+
+client = TestClient(app.app)
+
+
+class FakeTicker:
+    """Stands in for yfinance.Ticker, so tests never call Yahoo."""
+    income_stmt = pd.DataFrame(
+        {pd.Timestamp("2026-03-31"): [12.5, None, 5_000_000.0], pd.Timestamp("2025-03-31"): [1.0, 2.0, 3.0]},
+        index=["Basic EPS", "Gross Profit", "Total Revenue"])
+    balance_sheet = cashflow = pd.DataFrame()
+
+    def __init__(self, symbol):
+        self.symbol = symbol
+        if symbol == "INDEX":
+            self.income_stmt = pd.DataFrame()
+
+    def history(self, **_):
+        return pd.DataFrame() if self.symbol == "MISSING" else random_walk().tz_localize("Asia/Kolkata")
+
+
+@pytest.fixture(autouse=True)
+def fake_yahoo(monkeypatch):
+    monkeypatch.setattr(util_stocks.yf, "Ticker", FakeTicker)
+    monkeypatch.setattr(util_financials.yf, "Ticker", FakeTicker)
+    util_stocks.get_history.cache.clear()
+    util_financials.get_stock_fins.cache.clear()
+
+
+def test_price():
+    price = client.get("/api/stocks/ITC.NS/price").json()["price"]
+    assert set(price) == {"price", "change", "change_percent"}
+
+
+def test_price_range_is_keyed_by_date():
+    prices = client.get("/api/stocks/ITC.NS/price?range=400&close=true").json()
+    assert next(iter(prices)) == "2025-01-01"
+
+
+def test_unknown_symbol_is_404():
+    for path in ("price", "price?range=30", "technicals", "allinfo"):
+        assert client.get(f"/api/stocks/MISSING/{path}").status_code == 404
+
+
+def test_financials_use_latest_year_and_skip_blanks():
+    statement = client.get("/api/stocks/ITC.NS/financials").json()["incomeStatement"]
+    assert statement == {"Year ending (amounts in thousands)": "31 Mar 2026", "Total Revenue": "5,000", "Basic EPS": "12.50"}
+
+
+def test_allinfo():
+    info = client.get("/api/stocks/ITC.NS/allinfo").json()
+    assert info["rating"]["status"] and len(info["technical"]) == 16 and "Open" in info["pricerange"][-1]
+
+
+def test_allinfo_without_statements():
+    assert client.get("/api/stocks/INDEX/allinfo").json()["financials"]["incomeStatement"] == {}
+
+
+@pytest.mark.parametrize("body, status", [({"isAdmin": True}, 200), ({"message": "Not Authorised"}, 403), (None, 403)])
+def test_stock_list_is_admin_only(monkeypatch, body, status):
+    def urlopen(url, timeout):
+        if body is None:
+            raise HTTPError(url, 404, "", {}, None)
+        return io.BytesIO(json.dumps(body).encode())
+    monkeypatch.setattr(app.request, "urlopen", urlopen)
+    assert client.get("/stocks/dict/all?apiToken=x").status_code == status
+    assert client.get("/stocks/dict/all").status_code == 403

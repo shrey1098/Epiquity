@@ -1,84 +1,53 @@
 import NewsAPI from "newsapi";
-const newsapi = new NewsAPI("ded5e3a96da345348b446cf64acbc987");
+import { ComprehendClient, BatchDetectSentimentCommand } from "@aws-sdk/client-comprehend";
+import { config } from "../config.js";
 import { Stocks } from "../models/stocks.js";
-import {ComprehendClient, BatchDetectSentimentCommand} from "@aws-sdk/client-comprehend";
 
-const getNews= (req, res) => {
-    const  symbol  = req.query.symbol;
-    const client = new ComprehendClient({
-        region: "ap-south-1",
-        credentials: {
-            accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-            secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+const newsEnabled = Boolean(config.newsApiKey && config.aws.accessKeyId && config.aws.secretAccessKey);
+const newsapi = newsEnabled && new NewsAPI(config.newsApiKey);
+const comprehend = newsEnabled && new ComprehendClient({
+    region: config.aws.region,
+    credentials: { accessKeyId: config.aws.accessKeyId, secretAccessKey: config.aws.secretAccessKey },
+});
 
-        },
-    });
-    // if symbol is not provided
+const getNews = async (req, res) => {
+    const symbol = req.query.symbol;
     if (!symbol) {
-        return res.status(400).send({ message: "Symbol not provided" });
+        return res.status(400).json({ message: "Symbol not provided" });
     }
-    // if symbol is provided
-    else {
-            Stocks.findOne({ yahooFinanceSymbol: symbol }, (err, stock) => {
-            if (err) {
-                res.status(500).json({ error: err });
-            } else if (stock) {
-            
-            newsapi.v2.everything({
+    if (!newsEnabled) {
+        return res.status(503).json({ message: "News is not configured" });
+    }
+    try {
+        const stock = await Stocks.findOne({ yahooFinanceSymbol: String(symbol) });
+        if (!stock) {
+            return res.status(404).json({ message: "Stock not found" });
+        }
+        const response = await newsapi.v2.everything({
             q: stock.name,
             domains: 'moneycontrol.com, business-standard.com, businesstoday.in',
             language: 'en',
             sortBy: 'relevancy',
             page: 1,
             pageSize: 5,
-             
-        }).then(response => {
-            var articles = []
-            for (let i = 0; i < response['articles'].length; i++) {
-                articles.push(response['articles'][i]['content'])
-            }
-            const command = new BatchDetectSentimentCommand({
-                TextList: articles,
-                LanguageCode: "en"
-            });
-            client.send(command).then((data) => {
-                var sentiment = []
-                
-                for (let i = 0; i < data['ResultList'].length; i++) {
-                    sentiment.push(data['ResultList'][i]['Sentiment'])
-                }
-                var final = []
-                for (let i = 0; i < response['articles'].length; i++) {
-                    final.push({
-                        "title": response['articles'][i]['title'],
-                        "description": response['articles'][i]['description'],
-                        "content": response['articles'][i]['content'],
-                        "urlToImage": response['articles'][i]['urlToImage'],
-                        "url": response['articles'][i]['url'],
-                        "sentiment": sentiment[i]
-                    })
-                }
-                res.status(200).send(final)
-            }
-            ).catch((err) => {
-                console.log(err);
-            }
-            );
-            
-                
-    
-        }).catch(error => {
-            console.error(error);
-            return res.status(400).json({ message: "Bad Request" });
+        });
+        // Comprehend rejects empty text and empty lists
+        const articles = response.articles.filter((article) => article.content);
+        if (articles.length === 0) {
+            return res.status(200).json([]);
         }
-        );
+        const sentiment = await comprehend.send(new BatchDetectSentimentCommand({
+            TextList: articles.map((article) => article.content),
+            LanguageCode: "en",
+        }));
+        const sentimentByIndex = new Map(sentiment.ResultList.map((result) => [result.Index, result.Sentiment]));
+        return res.status(200).json(articles.map(({ title, description, content, urlToImage, url }, i) => (
+            { title, description, content, urlToImage, url, sentiment: sentimentByIndex.get(i) }
+        )));
+    } catch (error) {
+        console.error(error);
+        return res.status(502).json({ message: "Could not load news" });
     }
-    else{
-        return res.status(400).json({ message: "Bad Request" });
-
-    }
-});
-};
 };
 
 export { getNews };

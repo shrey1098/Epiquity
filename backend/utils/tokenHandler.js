@@ -1,38 +1,20 @@
-import { createCipheriv, createDecipheriv } from "crypto";
-import generateApiKey from "generate-api-key";
+import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
+import { config } from "../config.js";
 
-const generateToken = () =>{
-    var token = generateApiKey();
-    return String(token)   
-}
+const algorithm = "aes-256-cbc";
 
-// in production mode key is stored in environment variable
-const hashToken = (token)=>{
-    const algorithm = "aes-256-cbc"; 
-    // generate 16 bytes of random data
-    const initVector = process.env.INIT_VECTOR || '0000000000000000';
-    // protected data
-    const message = token;
-    const Securitykey = process.env.DEVELOPER_SECRET || 'a54762edb437be644d699ff7c5d6235c'
-    // the cipher function
-    const cipher = createCipheriv(algorithm, Securitykey, initVector);
-    // encrypt the message
-    // input encoding
-    // output encoding
-    let encryptedData = cipher.update(message, "utf-8", "hex");
-    encryptedData += cipher.final("hex");
-    return encryptedData
-}
+// Tokens are sent in URLs, so they must not contain characters such as "+"
+const generateToken = () => randomBytes(24).toString("base64url");
 
-const decryptToken = (encryptedToken) =>{
-    const algorithm = "aes-256-cbc";
-    const SecurityKey = process.env.DEVELOPER_SECRET || 'a54762edb437be644d699ff7c5d6235c';
-    const initVector = process.env.INIT_VECTOR || '0000000000000000';
-    console.log("securityKey:"+ SecurityKey+ "initVector:"+ initVector)
-    const decipher = createDecipheriv(algorithm, SecurityKey, initVector);
-    let decryptedData = decipher.update(encryptedToken, "hex", "utf-8");
-    decryptedData += decipher.final("utf8");
-    return decryptedData
-}
+// Tokens are encrypted, not hashed, so that Google sign-in can return an existing token
+const hashToken = (token) => {
+    const cipher = createCipheriv(algorithm, config.developerSecret, config.initVector);
+    return cipher.update(token, "utf-8", "hex") + cipher.final("hex");
+};
 
-export {generateToken, hashToken, decryptToken}
+const decryptToken = (encryptedToken) => {
+    const decipher = createDecipheriv(algorithm, config.developerSecret, config.initVector);
+    return decipher.update(encryptedToken, "hex", "utf-8") + decipher.final("utf-8");
+};
+
+export { generateToken, hashToken, decryptToken };

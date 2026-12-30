@@ -1,17 +1,12 @@
 import express from 'express';
 import { stocksToDb } from '../controllers/stocksToDb.js';
+import { verifyToken } from '../middlewares/verifyToken.js';
+import { requireAdmin } from '../middlewares/requireAdmin.js';
 
 const router = express.Router();
 
 // add stocks data to db
-router.get('/', async (req, res) => {
-    try {
-        await stocksToDb();
-        res.send('Stocks added to db');
-    } catch (error) {
-        console.error(error);
-    }
-}
-);
+// Usage: GET /stockstodb?apiToken=<admin token>
+router.get('/', verifyToken, requireAdmin, stocksToDb);
 
 export { router as stocksToDbRouter };

@@ -2,11 +2,12 @@ import { Stocks } from '../models/stocks.js';
 
 const stockSearch = async (req, res) => {
     try {
-        // fin dtocks whihch contain the search term and return 10 results
+        // find stocks which contain the search term and return 10 results
+        const term = String(req.query.q || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const stocks = await Stocks.find({
             $or: [
-                { symbol: { $regex: req.query.q, $options: 'i' } },
-                { name: { $regex: req.query.q, $options: 'i' } },
+                { symbol: { $regex: term, $options: 'i' } },
+                { name: { $regex: term, $options: 'i' } },
             ],
         }).limit(10);
         res.status(200).json(stocks);
@@ -16,4 +17,4 @@ const stockSearch = async (req, res) => {
     }
 }
 
-export { stockSearch as stockSearch };
+export { stockSearch };

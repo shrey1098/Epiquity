@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import '../config.dart';
 import 'homeScreen.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -94,7 +95,7 @@ class _GoogleRegisterState extends State<GoogleRegister> {
       ),
       body: WebView(
         initialUrl:
-            'http://ec2-3-7-65-38.ap-south-1.compute.amazonaws.com:3000/api/register/google',
+            '$apiUrl/api/register/google',
         javascriptMode: JavascriptMode.unrestricted,
         userAgent: "random",
         onWebViewCreated: (WebViewController controller) {
@@ -119,7 +120,6 @@ class _GoogleRegisterState extends State<GoogleRegister> {
         (value) async {
           String token = value.split('{')[1].split('}')[0].split('"')[3];
           token = token.substring(0, token.length - 1);
-          print(token);
           await storage.write(key: 'token', value: token);
           Navigator.pushReplacement(
             context,

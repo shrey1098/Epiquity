@@ -1,5 +1,4 @@
-import dotenv from "dotenv"
-dotenv.config()
+import { config } from "./config.js";
 //express
 import express from 'express';
 import session from "express-session"
@@ -7,6 +6,7 @@ import session from "express-session"
 import morgan from 'morgan';
 import cors from 'cors';
 import { verifyToken } from './middlewares/verifyToken.js';
+import { requireAdmin } from './middlewares/requireAdmin.js';
 // import db connction
 import { connectDB } from './db/connect.js';
 // router imports
@@ -22,7 +22,7 @@ import { getNewsRouter } from "./routes/getNews.js";
 const app = express();
 
 // middleware
-app.use(session({secret:'cats'}));
+app.use(session({ secret: config.sessionSecret, resave: false, saveUninitialized: false }));
 app.use(passport.initialize());
 app.use(passport.session());
 app.use(morgan('dev'));
@@ -46,26 +46,19 @@ app.use('/api/register/', registerRouter);
 app.use('/api/watchlist/', watchlistRouter);
 app.use('/api/stockdata/', stockDataRouter);
 app.use('/api/getnews/', getNewsRouter);
-app.use('/dbauth', verifyToken, (req, res) => {
-    // if user is Admin
-    if (res.locals.isAdmin === true) {
-        res.status(200).send({message: "Authorised"});
-    }
-    // if user is not Admin
-    else{
-        res.send({message: "Not Authorised"});
-    }
-}
-);
+// The stock API calls this to check that a token belongs to an admin
+app.get('/dbauth', verifyToken, requireAdmin, (req, res) => {
+    res.status(200).json({ message: "Authorised", isAdmin: true });
+});
 
 
 // connect to database and start server
 const start = async () => {
     try {
-        await connectDB(process.env.MONGO_URI);
+        await connectDB(config.mongoUri);
         console.log('MongoDB Connected...');
-        app.listen(process.env.PORT || 3000, () => {
-            console.log(`Server started on port ${process.env.PORT || 3000}`);
+        app.listen(config.port, () => {
+            console.log(`Server started on port ${config.port}`);
         }
         );
     } catch (error) {

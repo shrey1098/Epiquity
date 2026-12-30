@@ -1,109 +1,61 @@
 import { makeRequest, getStocksApiEndpoint } from "../stock_api_endpoints/endpoints.js";
 import { Stocks } from "../models/stocks.js";
 
+const sendError = (res, error) => {
+    console.error(error);
+    if (error.status === 404) {
+        return res.status(404).json({ message: "Stock not found" });
+    }
+    return res.status(502).json({ message: "Could not load stock data" });
+};
 
-const getStockPriceRange = async (req, res) => {
-    const { symbol, range, close } = req.query;
-    console.log(close, symbol, range);
-    // if symbol is not provided
+// Forward a request to the stock API and return its answer unchanged
+const forward = async (req, res, operation) => {
+    const { symbol } = req.query;
     if (!symbol) {
         return res.status(400).json({ message: "Symbol not provided" });
     }
-    // if range is not provided
-    if (!range) {
-        makeRequest(getStocksApiEndpoint(symbol, `price?range=60&close=${close}`)).then(response => {
-            return res.status(200).json(response);
-        }).catch(error => {
-            console.error(error);
-            return res.status(400).json({ message: "Bad Request" });
-        }); 
+    try {
+        return res.status(200).json(await makeRequest(getStocksApiEndpoint(symbol, operation)));
+    } catch (error) {
+        return sendError(res, error);
     }
-    // if range is provided
-    else {
-        makeRequest(getStocksApiEndpoint(symbol, `price?range=${range}&close=${close}`)).then(response => {
-            return res.status(200).json(response);
-    }).catch(error => {
-        console.error(error);
-        return res.status(400).json({ message: "Bad Request" });
-    });
-}
-}
+};
 
+const getStockPriceRange = (req, res) => {
+    const params = new URLSearchParams({ range: req.query.range || 60, close: req.query.close === "true" });
+    return forward(req, res, `price?${params}`);
+};
 
+const getStockPrice = (req, res) => forward(req, res, "price");
 
-const getStockPrice = async (req, res) => {
-    const { symbol } = req.query;
-    // if symbol is not provided
-    if (!symbol) {
-        return res.status(400).send({ message: "Symbol not provided" });
-    }
-    // if symbol is provided
-    else {
-        makeRequest(getStocksApiEndpoint(symbol, `price`)).then(response => {
-            return res.status(200).json(response);
-        }).catch(error => {
-            console.error(error);
-            return res.status(400).json({ message: "Bad Request" });
-        }
-        );
-    }
-}
+const getStockTechnicals = (req, res) => forward(req, res, "technicals");
 
-const getStockTechnicals = async (req, res) => {
-    const { symbol } = req.query;
-    // if symbol is not provided
-    if (!symbol) {
-        return res.status(400).send({ message: "Symbol not provided" });
-    }
-    // if symbol is provided
-    else {
-        makeRequest(getStocksApiEndpoint(symbol, `technicals`)).then(response => {
-            return res.status(200).json(response);
-        }).catch(error => {
-            console.error(error);
-            return res.status(400).json({ message: "Bad Request" });
-        }
-        );
-    }
-}
-
-const getStockFinancials = async (req, res) => {
-    const { symbol } = req.query;
-    // if symbol is not provided
-    if (!symbol) {
-        return res.status(400).send({ message: "Symbol not provided" });
-    }
-    // if symbol is provided
-    else {
-        makeRequest(getStocksApiEndpoint(symbol, `financials`)).then(response => {
-            return res.status(200).json(response);
-        }).catch(error => {
-            console.error(error);
-            return res.status(400).json({ message: "Bad Request" });
-        }
-        );
-    }
-}
+const getStockFinancials = (req, res) => forward(req, res, "financials");
 
 const getStockAllInfo = async (req, res) => {
     const { symbol } = req.query;
-    // if symbol is not provided
     if (!symbol) {
-        return res.status(400).send({ message: "Symbol not provided" });
+        return res.status(400).json({ message: "Symbol not provided" });
     }
-    // if symbol is provided
-    else {
-        // get stock from db
-        const stock = await Stocks.findOne({ yahooFinanceSymbol: { $regex: symbol, $options: 'i' } });
-        // if stock is not in db
-        var [name, quote, marketCap, industry, sector] = [stock.name, stock.symbol, stock.marketCap, stock.industry, stock.sector];
-        makeRequest(getStocksApiEndpoint(symbol, `allinfo?close=false`)).then(response => {
-            return res.status(200).json({'name': name, 'tickername':quote, 'marketcap': marketCap, 'industry': industry, 'sector': sector, 'Numbers': response});
-        }).catch(error => {
-            console.error(error);
-            return res.status(400).json({ message: "Bad Request" });
+    try {
+        // Must match exactly: a partial match for TI.NS finds MARUTI.NS
+        const stock = await Stocks.findOne({ yahooFinanceSymbol: String(symbol).toUpperCase() });
+        if (!stock) {
+            return res.status(404).json({ message: "Stock not found" });
         }
-        );
+        const numbers = await makeRequest(getStocksApiEndpoint(stock.yahooFinanceSymbol, "allinfo"));
+        return res.status(200).json({
+            name: stock.name,
+            tickername: stock.symbol,
+            marketcap: stock.marketCap,
+            industry: stock.industry,
+            sector: stock.sector,
+            Numbers: numbers,
+        });
+    } catch (error) {
+        return sendError(res, error);
     }
-}
+};
+
 export { getStockPriceRange, getStockPrice, getStockTechnicals, getStockFinancials, getStockAllInfo };

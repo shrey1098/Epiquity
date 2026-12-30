@@ -22,57 +22,25 @@ const getWatchList = async (req, res) => {
 }
 
 const postWatchList = async (req, res) => {
-    // post watchList
-    try{
-        // find stock from yahooFinanceSymbol
-        const stock = await Stocks.findOne({ yahooFinanceSymbol: req.body.yahooFinanceSymbol });
-        if(!stock){
+    // add a stock at its current price, or with ?updated=true refresh the saved price
+    try {
+        const { yahooFinanceSymbol } = req.body;
+        const stock = await Stocks.findOne({ yahooFinanceSymbol: String(yahooFinanceSymbol) });
+        if (!stock) {
             return res.status(400).json({ message: 'Stock not found' });
         }
-        // check if stock is already in watchlist
-        const watchlist = await Watchlist.findOne({ user: res.locals._id, stock: stock._id});
-        if(watchlist){
-            // if req.query has updated then update price of the stock
-            if(req.query.updated === "true"){
-                try{
-                const request = makeRequest(getStocksApiEndpoint(req.body.yahooFinanceSymbol, 'price')).then(response => {
-                    // update stock price
-                    watchlist.price = response.price['price'];
-                    watchlist.save();
-                    return res.status(200).json({ message: 'Stock updated' });
-                }
-                );
-            }
-            catch (error) {
-                console.error(error);
-                return res.status(400).json({ message: 'Bad Request' });
-            } 
-            }
-            else{
-                return res.status(400).json({ message: 'Stock already in watchlist' });
-            }
+        const existing = await Watchlist.findOne({ user: res.locals._id, stock: stock._id });
+        if (existing && req.query.updated !== "true") {
+            return res.status(400).json({ message: 'Stock already in watchlist' });
         }
-        // create watchlist item
-        // get request for current price from the endpoint getstockApiEndpoint(req.body.yahooFinanceSymbol, price)
-        else{
-        try{ 
-            const request = makeRequest(getStocksApiEndpoint(req.body.yahooFinanceSymbol, 'price')).then(response => {
-                const watchlistItem = new Watchlist({
-                    user: res.locals._id,
-                    stock: stock._id,
-                    price: response.price['price'],
-                    date: new Date()
-                    });
-                watchlistItem.save();
-                return res.status(200).json({ message: 'Stock added to watchlist' });
-            }
-        )}
-        catch(error){
-            console.error(error);
-            return res.status(400).json({ message: 'Bad Request' });
+        const { price } = await makeRequest(getStocksApiEndpoint(yahooFinanceSymbol, 'price'));
+        if (existing) {
+            existing.price = price.price;
+            await existing.save();
+            return res.status(200).json({ message: 'Stock updated' });
         }
-    }
-        
+        await Watchlist.create({ user: res.locals._id, stock: stock._id, price: price.price, date: new Date() });
+        return res.status(200).json({ message: 'Stock added to watchlist' });
     }
     catch (error) {
         console.error(error);
@@ -84,7 +52,7 @@ const postWatchList = async (req, res) => {
 const deleteWatchList = async (req, res) => {
     // delete watchlist item
     try {
-        const stock = await Stocks.findOne({ yahooFinanceSymbol: req.body.yahooFinanceSymbol });
+        const stock = await Stocks.findOne({ yahooFinanceSymbol: String(req.body.yahooFinanceSymbol) });
         if(!stock){
             return res.status(400).json({ message: 'Stock not found' });
         }

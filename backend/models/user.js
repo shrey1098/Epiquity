@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 
 const userSchema = mongoose.Schema({
     username: {type: String, required: true},
-    password: {type: String, required: true},
+    // Google users have no password
+    password: {type: String, required: function () { return !this.googleId; }},
     email: {type: String, required: true},
     googleId: {type: String, required: false},
     facebookId: {type: String, required: false},

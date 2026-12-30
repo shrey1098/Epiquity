@@ -1,63 +1,37 @@
 import { User } from "../models/user.js";
-import { hashToken, generateToken, decryptToken } from "../utils/tokenHandler.js";
+import { hashToken, generateToken } from "../utils/tokenHandler.js";
+import { hashPassword } from "../utils/passwordHandler.js";
 
-
-const registerUserEmail = (req, res) => {
+const registerUserEmail = async (req, res) => {
     const { username, password, email } = req.body;
-    // passsword will already be hashed by the client, so we don't need to hash it again. Algorithm used is same as in utils.py/tokenHandler.js
-    //check if email is already in use
-    if (req.body.isAdmin){
-        res.status(400).send({ message: "Not allowed" });
+    if (req.body.isAdmin) {
+        return res.status(400).json({ message: "Not allowed" });
     }
-    else{
-        try{
-            // check if email is valid
-            if (!email.includes("@") && !email.includes(".")){
-                res.status(400).send({ message: "Invalid email" });
-            }
-            else{
-                User.findOne({ email: email }, (err, user) => {
-                    if (err) {
-                        res.status(500).json({ error: err });
-                    } else if (user) {
-                        res.status(400).json({ error: "Email already in use" });
-                    } else {
-                        const apiToken = generateToken();
-                        const hashedToken = hashToken(apiToken);
-                        const dateJoined = new Date();
-                        const user = new User({
-                            username,
-                            password,
-                            email,
-                            apiToken:hashedToken,
-                            dateJoined,
-                        });
-                        user.save()
-                            .then(() => {
-                                res.status(201).json({
-                                    message: "User created successfully",
-                                    apiToken: apiToken,
-                                    username: username,
-                                });
-                            }).catch(err => {
-                                res.status(500).json({
-                                    error: err
-                                });
-                            }
-                            );
-                        }
-                    }
-                );
-            }
-            }
-        catch{
-            res.status(500).json({ error: err });
+    // Checking for strings also stops objects such as {"$ne": null} reaching the database query
+    if (![username, password, email].every((field) => typeof field === "string" && field)) {
+        return res.status(400).json({ message: "username, password and email are required" });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ message: "Invalid email" });
+    }
+    try {
+        if (await User.findOne({ email })) {
+            return res.status(400).json({ error: "Email already in use" });
         }
+        const apiToken = generateToken();
+        const user = new User({
+            username,
+            password: await hashPassword(password),
+            email,
+            apiToken: hashToken(apiToken),
+            dateJoined: new Date(),
+        });
+        await user.save();
+        return res.status(201).json({ message: "User created successfully", apiToken, username });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ message: "Could not create user" });
     }
-}
+};
 
-
-
-
- 
-export { registerUserEmail } 
+export { registerUserEmail };

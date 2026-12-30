@@ -12,7 +12,8 @@ import 'package:syncfusion_flutter_charts/charts.dart';
 import 'package:syncfusion_flutter_charts/sparkcharts.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'sampleVideo.dart';
+import '../config.dart';
+import 'technicals.dart';
 
 class StockDetails extends StatefulWidget {
   const StockDetails({Key? key, required this.stockSymbol}) : super(key: key);
@@ -24,11 +25,10 @@ class StockDetails extends StatefulWidget {
 class _StockDetailsState extends State<StockDetails> {
   final storage = const FlutterSecureStorage();
   var apiToken;
-  late final Future stockData;
-  late final stockPriceRange;
-  late final Future stockNews;
+  Future? stockData;
+  Future? stockPriceRange;
+  Future? stockNews;
   late Stream<dynamic> _stream;
-  bool _isExpanded = false;
   var savedIcon = const Icon(
     Icons.bookmark_add_outlined,
     color: Colors.grey,
@@ -51,7 +51,7 @@ class _StockDetailsState extends State<StockDetails> {
 
   _getStockData() async {
     final response = await http.get(Uri.parse(
-        'http://ec2-3-7-65-38.ap-south-1.compute.amazonaws.com:3000/api/stockdata/allinfo?symbol=${widget.stockSymbol}&apiToken=$apiToken'));
+        '$apiUrl/api/stockdata/allinfo?symbol=${widget.stockSymbol}&apiToken=$apiToken'));
     print(response.statusCode);
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
@@ -63,13 +63,13 @@ class _StockDetailsState extends State<StockDetails> {
 
   _getStockPrice() async {
     final response = await http.get(Uri.parse(
-        'http://ec2-3-7-65-38.ap-south-1.compute.amazonaws.com:3000/api/stockdata/price?symbol=${widget.stockSymbol}&apiToken=$apiToken'));
+        '$apiUrl/api/stockdata/price?symbol=${widget.stockSymbol}&apiToken=$apiToken'));
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
       //print(data);
       return data;
     } else {
-      return {'price': 132};
+      throw Exception('Failed to load stock price');
     }
   }
 
@@ -88,7 +88,7 @@ class _StockDetailsState extends State<StockDetails> {
 
   _getStockCloseRange() async {
     final response = await http.get(Uri.parse(
-        'http://ec2-3-7-65-38.ap-south-1.compute.amazonaws.com:3000/api/stockdata/pricerange?symbol=${widget.stockSymbol}&apiToken=$apiToken&close=true&range=450'));
+        '$apiUrl/api/stockdata/pricerange?symbol=${widget.stockSymbol}&apiToken=$apiToken&close=true&range=450'));
     if (response.statusCode == 200) {
       var data = json.decode(response.body);
 
@@ -113,7 +113,7 @@ class _StockDetailsState extends State<StockDetails> {
 
   _getStockNews() async {
     final response = await http.get(Uri.parse(
-        'http://ec2-3-7-65-38.ap-south-1.compute.amazonaws.com:3000/api/getnews?symbol=${widget.stockSymbol}&apiToken=$apiToken'));
+        '$apiUrl/api/getnews?symbol=${widget.stockSymbol}&apiToken=$apiToken'));
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
       return data;
@@ -125,7 +125,7 @@ class _StockDetailsState extends State<StockDetails> {
   _addToWatchlist() async {
     final response = await http.post(
         Uri.parse(
-            'http://ec2-3-7-65-38.ap-south-1.compute.amazonaws.com:3000/api/watchlist?apiToken=$apiToken'),
+            '$apiUrl/api/watchlist?apiToken=$apiToken'),
         body: {'yahooFinanceSymbol': widget.stockSymbol});
     print('${response.statusCode}........');
     if (response.statusCode == 200) {
@@ -563,8 +563,16 @@ class _StockDetailsState extends State<StockDetails> {
                             Container(
                               margin: EdgeInsets.fromLTRB(15, 15, 25, 0),
                               child: Column(
-                                children: _buildTchnicalsList(
-                                    snapshot.data['Numbers']['technical']),
+                                children: [
+                                  RatingCard(
+                                      rating: snapshot.data['Numbers']
+                                          ['rating']),
+                                  for (final entry in snapshot
+                                      .data['Numbers']['technical'].entries)
+                                    IndicatorTile(
+                                        name: entry.key,
+                                        indicator: entry.value),
+                                ],
                               ),
                             ),
                             Container(
@@ -718,133 +726,6 @@ class _StockDetailsState extends State<StockDetails> {
               ),
             ),
           ),
-        ),
-      ));
-      Spacer();
-    });
-    return list;
-  }
-
-  List<Container> _buildTchnicalsList(Map<dynamic, dynamic> data) {
-    List<Container> list = [];
-
-    data.forEach((key, value) {
-      list.add(Container(
-        child: Column(
-          children: [
-            InkWell(
-              onTap: () => setState(() {
-                _isExpanded = !_isExpanded;
-              }),
-              child: ListTile(
-                leading: Icon(
-                  Icons.arrow_drop_down,
-                  color: Colors.orange,
-                  size: 20,
-                ),
-                title: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      key,
-                      style: GoogleFonts.ubuntu(
-                        fontSize: 15,
-                      ),
-                    ),
-                    Text(
-                      (value.values.first).toStringAsFixed(2),
-                      style: GoogleFonts.ubuntu(
-                        fontSize: 15,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Container(
-              child: _isExpanded
-                  ? Card(
-                      color: Colors.grey[200],
-                      shape: ShapeBorder.lerp(
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(0),
-                        ),
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(0),
-                        ),
-                        0.5,
-                      ),
-                      child: Column(
-                        children: [
-                          ListTile(
-                            title: Text(
-                              'Recommendation',
-                              style: GoogleFonts.ubuntu(
-                                fontSize: 15,
-                              ),
-                            ),
-                            trailing: Padding(
-                              padding: const EdgeInsets.fromLTRB(10, 0, 0, 0),
-                              child: Text(
-                                (value.values.last),
-                                style: GoogleFonts.ubuntu(
-                                  fontSize: 15,
-                                  color: (value.values.last) == 'Buy'
-                                      ? Colors.green
-                                      : (value.values.last) == 'Sell'
-                                          ? Colors.red
-                                          : Colors.grey,
-                                ),
-                              ),
-                            ),
-                          ),
-                          ListTile(
-                            title: Text(
-                              'Why it is a ${value.values.last}?',
-                              style: GoogleFonts.ubuntu(
-                                fontSize: 15,
-                              ),
-                            ),
-                            subtitle: Text(
-                              'Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
-                              style: GoogleFonts.ubuntu(
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                          InkWell(
-                            onTap: () // navigate to video page,
-                                {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => VideoPage(),
-                                ),
-                              );
-                            },
-                            child: ListTile(
-                              title: Text(
-                                'Learn ${key} in 5 minutes',
-                                style: GoogleFonts.ubuntu(
-                                  fontSize: 15,
-                                ),
-                              ),
-                              trailing: Padding(
-                                padding: const EdgeInsets.fromLTRB(10, 0, 0, 0),
-                                child: Icon(
-                                  Icons.arrow_forward_ios,
-                                  color: Colors.orange,
-                                  size: 15,
-                                ),
-                              ),
-                            ),
-                          )
-                        ],
-                      ),
-                    )
-                  : Container(),
-            )
-          ],
         ),
       ));
       Spacer();

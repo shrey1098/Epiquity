@@ -3,7 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:frontend_flutter/screens/authScreen.dart';
 import 'package:frontend_flutter/screens/homeScreen.dart';
 
-void main() async {
+void main() {
   runApp(const EpiquityApp());
 }
 
@@ -14,24 +14,7 @@ class EpiquityApp extends StatefulWidget {
 }
 
 class _EpiquityAppState extends State<EpiquityApp> {
-  String? token;
-  final storage = new FlutterSecureStorage();
-
-  _getToken() async {
-    await storage.write(key: 'token', value: 'Il0.CmCil_jgpZId1X');
-    await storage.read(key: 'token').then((value) {
-      setState(() {
-        token = value;
-        print(token);
-      });
-    });
-  }
-
-  @override
-  void initState() {
-    _getToken();
-    super.initState();
-  }
+  final Future<String?> _token = const FlutterSecureStorage().read(key: 'token');
 
   @override
   Widget build(BuildContext context) {
@@ -44,11 +27,15 @@ class _EpiquityAppState extends State<EpiquityApp> {
         secondaryHeaderColor: const Color.fromARGB(255, 227, 137, 19),
         visualDensity: VisualDensity.adaptivePlatformDensity,
       ),
-      initialRoute: token == null ? '/login' : '/home',
-      routes: {
-        '/home': (context) => const AuthScreen(),
-        '/login': (context) => const HomeScreen(),
-      },
+      home: FutureBuilder<String?>(
+        future: _token,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Scaffold(backgroundColor: Colors.black);
+          }
+          return snapshot.data == null ? const AuthScreen() : const HomeScreen();
+        },
+      ),
     );
   }
 }
