@@ -34,11 +34,12 @@ def format_statement(statement: pd.DataFrame) -> dict:
 
 def yearly_results(statement: pd.DataFrame) -> list:
     """Revenue and profit for each year, oldest first."""
-    rows = ("Total Revenue", "Net Income")
-    if not all(row in statement.index for row in rows):
+    # Many banks have no "Total Revenue" on Yahoo
+    revenue = next((row for row in ("Total Revenue", "Operating Revenue") if row in statement.index), None)
+    if revenue is None or "Net Income" not in statement.index:
         return []
-    years = statement.loc[list(rows)].dropna(axis="columns").iloc[:, ::-1]
-    return [{"year": year.year, "revenue": float(v["Total Revenue"]), "profit": float(v["Net Income"])}
+    years = statement.loc[[revenue, "Net Income"]].dropna(axis="columns").iloc[:, ::-1]
+    return [{"year": year.year, "revenue": float(v[revenue]), "profit": float(v["Net Income"])}
             for year, v in years.items()]
 
 

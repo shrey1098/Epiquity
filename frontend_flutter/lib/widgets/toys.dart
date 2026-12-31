@@ -227,9 +227,14 @@ class _RunnersState extends State<_Runners> with SingleTickerProviderStateMixin 
                 return path;
               }
 
-              for (var i = 1; i < _length; i++) {
-                final colour = _fasts[i] >= _slows[i] ? c.up : c.down;
-                canvas.drawLine(at(_fasts, i), at(_slows, i), Paint()..color = colour.withValues(alpha: 0.38)..strokeWidth = width / _length + 0.6..isAntiAlias = false);
+              // One shape per colour, so that no seams show between the slices
+              for (final (ahead, colour) in [(true, c.up), (false, c.down)]) {
+                final gap = Path();
+                for (var i = 1; i < _length; i++) {
+                  if ((_fasts[i] >= _slows[i]) != ahead) continue;
+                  gap.addPolygon([at(_fasts, i - 1), at(_fasts, i), at(_slows, i), at(_slows, i - 1)], true);
+                }
+                canvas.drawPath(gap, Paint()..color = colour.withValues(alpha: 0.38));
               }
               canvas.drawPath(line(_prices), _stroke(c.muted.withValues(alpha: 0.55), 1.6));
               canvas.drawPath(line(_slows), _stroke(c.muted, 2.6));

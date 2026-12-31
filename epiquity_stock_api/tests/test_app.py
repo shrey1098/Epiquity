@@ -94,3 +94,9 @@ def test_stock_list_is_admin_only(monkeypatch, body, status):
     monkeypatch.setattr(app.request, "urlopen", urlopen)
     assert client.get("/stocks/dict/all?apiToken=x").status_code == status
     assert client.get("/stocks/dict/all").status_code == 403
+
+
+def test_a_bank_without_total_revenue_uses_operating_revenue():
+    year = pd.Timestamp("2026-03-31")
+    bank = pd.DataFrame({year: [250.0, 70.0]}, index=["Operating Revenue", "Net Income"])
+    assert util_financials.yearly_results(bank) == [{"year": 2026, "revenue": 250.0, "profit": 70.0}]
