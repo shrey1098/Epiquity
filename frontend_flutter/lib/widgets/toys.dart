@@ -9,8 +9,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../core/costs.dart';
+import '../core/format.dart';
 import '../core/theme.dart';
 import 'common.dart';
+
+part 'toys_basics.dart';
 
 /// Taller screens get a bigger toy.
 double toyHeight(BuildContext context) => (MediaQuery.sizeOf(context).height * 0.42).clamp(280, 400);
@@ -26,6 +30,11 @@ class LessonToy extends StatelessWidget {
           height: toyHeight(context),
           color: context.c.surface,
           child: switch (id) {
+            'own' => const _Slices(),
+            'why' => const _Marks(),
+            'basket' => const _Basket(),
+            'dear' => const _Years(),
+            'costs' => const _Leak(),
             'rsi' => const _RubberBand(),
             'macd' => const _Runners(),
             'stochastic' => const _Lift(),

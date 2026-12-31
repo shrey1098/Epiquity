@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter/core/app_state.dart';
+import 'package:frontend_flutter/core/costs.dart';
 import 'package:frontend_flutter/core/format.dart';
+import 'package:frontend_flutter/core/lessons.dart';
 import 'package:frontend_flutter/core/ride.dart';
 import 'package:frontend_flutter/core/theme.dart';
 import 'package:frontend_flutter/core/words.dart';
@@ -18,10 +20,13 @@ Future<void> settle(WidgetTester tester, [int milliseconds = 2400]) async {
   }
 }
 
+/// The page in front, not a sideways row on it.
+final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down);
+
 Future<void> tapText(WidgetTester tester, String text) async {
   // Lists only build what is near the screen
   for (var i = 0; i < 40 && find.text(text).evaluate().isEmpty; i++) {
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, -150), warnIfMissed: false);
+    await tester.drag(page.last, const Offset(0, -150), warnIfMissed: false);
     await settle(tester, 160);
   }
   await tester.ensureVisible(find.text(text).first);
@@ -31,8 +36,8 @@ Future<void> tapText(WidgetTester tester, String text) async {
 }
 
 Future<AppState> open(WidgetTester tester, FakeServer server,
-    {bool signedIn = true, bool hindi = false, Size size = const Size(400, 860), double textScale = 1}) async {
-  final state = await server.state(signedIn: signedIn, hindi: hindi);
+    {bool signedIn = true, bool hindi = false, bool knowsBasics = false, Size size = const Size(400, 860), double textScale = 1}) async {
+  final state = await server.state(signedIn: signedIn, hindi: hindi, done: [if (knowsBasics) for (final l in basics) l.id]);
   tester.view
     ..physicalSize = size
     ..devicePixelRatio = 1;
@@ -129,7 +134,7 @@ void main() {
   });
 
   testWidgets('a full lesson: idea, chart, three guesses, record', (tester) async {
-    final state = await open(tester, FakeServer());
+    final state = await open(tester, FakeServer(), knowsBasics: true);
     await tapText(tester, 'Learn');
     await tapText(tester, 'Learn RSI');
     await tapText(tester, 'See it on TCS');
@@ -146,6 +151,59 @@ void main() {
     await tapText(tester, 'Next lesson');
     expect(state.isDone('rsi'), isTrue);
     expect(find.text('Is the move gaining speed?'), findsWidgets);
+  });
+
+  testWidgets('the basics cope with a stock that has no accounts, and one that lost money', (tester) async {
+    for (final (symbol, own, dear) in [
+      ('BROKEN.NS', 'There are no yearly accounts for BROKEN, so here is TCS.', 'BROKEN is not here, because it has no profit to compare with.'),
+      ('LOSS.NS', null, 'LOSS is not here, because it has no profit to compare with.'),
+    ]) {
+      await open(tester, FakeServer(watched: [symbol]));
+      await tapText(tester, 'Learn');
+      await tapText(tester, 'Start this lesson');
+      await tapText(tester, 'Try it for real');
+      if (own != null) expect(find.text(own), findsOneWidget);
+      await tapText(tester, 'That’s my guess');
+      expect(find.text(own == null ? 'The company lost ₹12.50.' : 'The company made ₹24.71.'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Close').last);
+      await settle(tester);
+      await tapText(tester, 'Is a ₹100 share cheap?');
+      await tapText(tester, 'Try it for real');
+      expect(find.text(dear), findsOneWidget);
+      await tapText(tester, 'MARUTI');
+      expect(find.textContaining('MARUTI has the highest price, yet it is cheaper'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the news round marks the real direction of each day', (tester) async {
+    await open(tester, FakeServer());
+    await tapText(tester, 'Learn');
+    await tapText(tester, 'Why did it fall on good news?');
+    await tapText(tester, 'Try it for real');
+    for (final (i, (guess, move)) in [('Higher', '+5.3%'), ('Lower', '−13.0%'), ('Higher', '+6.6%'), ('Lower', '−5.9%')].indexed) {
+      if (i > 0) await tapText(tester, 'Next day');
+      await tapText(tester, guess);
+      expect(find.text(move), findsOneWidget);
+      expect(find.text('You were right.'), findsOneWidget);
+    }
+    expect(find.textContaining('You got 4 of 4.'), findsOneWidget);
+  });
+
+  test('fees and tax', () {
+    expect(roundTrip(10000), closeTo(37.2, 0.1));
+    expect(leftAfter(10000, 0), 10000);
+    expect(leftAfter(10000, 52), closeTo(8170, 1));
+    expect(taxOn(2000, long: false), 400);
+    expect(taxOn(2000, long: true), 0);
+    expect(taxOn(225000, long: true), 12500);
+  });
+
+  test('every lesson has its own id, and every check a right answer', () {
+    expect({for (final l in lessons) l.id}, hasLength(lessons.length));
+    for (final l in basics) {
+      expect(l.check.right, inInclusiveRange(0, l.check.answers.length - 1));
+    }
   });
 
   // Overflowing text fails a widget test, so walking through is enough
@@ -167,8 +225,44 @@ void main() {
       expect(find.text(hindi ? 'आय' : 'Income'), findsOneWidget);
     });
 
+    testWidgets('the basics fit $name', (tester) async {
+      final state = await open(tester, FakeServer(), size: size, textScale: scale, hindi: hindi);
+      await tapText(tester, hindi ? 'सीखें' : 'Learn');
+      await tapText(tester, hindi ? 'यह पाठ शुरू करें' : 'Start this lesson');
+      Future<void> tap(String english, String inHindi) => tapText(tester, hindi ? inHindi : english);
+      for (final lesson in basics) {
+        await tap('Try it for real', 'असल में आज़माएँ');
+        switch (lesson.id) {
+          case 'own':
+            await tap('That’s my guess', 'यह मेरा अंदाज़ा है');
+          case 'why':
+            for (var i = 0; i < 4; i++) {
+              if (i > 0) await tap('Next day', 'अगला दिन');
+              await tap('Higher', 'ऊपर');
+            }
+          case 'basket':
+            await tapText(tester, '17');
+            await settle(tester, 4800);
+            await tap('Pick another', 'दूसरी चुनें');
+          case 'dear':
+            await tapText(tester, 'MARUTI');
+          case 'costs':
+            await tapText(tester, '₹40');
+        }
+        await tap('Check yourself', 'ख़ुद को परखें');
+        final answer = lesson.check.answers.first;
+        await tap(answer.$1, answer.$2);
+        expect(find.text(hindi ? lesson.keep.$2 : lesson.keep.$1), findsOneWidget);
+        await (lesson == basics.last ? tap('Finish', 'पूरा करें') : tap('Next lesson', 'अगला पाठ'));
+        expect(state.isDone(lesson.id), isTrue);
+      }
+      await tester.drag(page.last, const Offset(0, 3000));
+      await settle(tester);
+      expect(find.text(hindi ? 'RSI सीखें' : 'Learn RSI'), findsOneWidget);
+    });
+
     testWidgets('lessons fit $name', (tester) async {
-      await open(tester, FakeServer(), size: size, textScale: scale, hindi: hindi);
+      await open(tester, FakeServer(), size: size, textScale: scale, hindi: hindi, knowsBasics: true);
       await tapText(tester, hindi ? 'सीखें' : 'Learn');
       await tapText(tester, hindi ? 'RSI सीखें' : 'Learn RSI');
       for (final next in hindi

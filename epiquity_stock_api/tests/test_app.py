@@ -72,6 +72,16 @@ def test_an_index_has_no_financials():
     assert client.get("/api/stocks/INDEX/financials").status_code == 404
 
 
+def test_per_share_is_in_rupees(monkeypatch):
+    monkeypatch.setattr(util_financials, "rupees_per", lambda currency: {"USD": 80.0}[currency])
+    share = client.get("/api/stocks/ITC.NS/financials").json()["perShare"]
+    assert share == {"yearEnd": "2026-03-31", "profit": 1000.0, "dividend": None, "shares": None}
+
+
+def test_rupees_need_no_exchange_rate():
+    assert util_financials.rupees_per("INR") == 1
+
+
 def test_allinfo_and_summary():
     info = client.get("/api/stocks/ITC.NS/allinfo").json()
     summary = client.get("/api/stocks/ITC.NS/summary").json()

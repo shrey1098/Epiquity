@@ -90,7 +90,7 @@ class FakeServer {
       case 'stockdata/summary':
         data = {'price': price(25274.85, 120), 'spark': spark, 'position': position()};
       case 'stockdata/price':
-        data = {'price': price(2470.7, -21.7)};
+        data = {'price': price(request.url.queryParameters['symbol'] == 'MARUTI.NS' ? 12000 : 2470.7, -21.7)};
       case 'stockdata/pricerange':
         data = {for (var i = 1; i < 28; i++) '2026-12-${'$i'.padLeft(2, '0')}': 2400.0 + i};
       case 'stockdata/allinfo':
@@ -114,6 +114,12 @@ class FakeServer {
       case 'stockdata/financials':
         data = {
           'currency': 'INR',
+          'perShare': switch (request.url.queryParameters['symbol']) {
+            'BROKEN.NS' => null,
+            'LOSS.NS' => {'yearEnd': '2026-03-31', 'profit': -12.5, 'dividend': null, 'shares': 1e9},
+            'MARUTI.NS' => {'yearEnd': '2026-03-31', 'profit': 1200, 'dividend': 140, 'shares': 3.1e8},
+            _ => {'yearEnd': '2026-03-31', 'profit': 24.707, 'dividend': 10, 'shares': 3.6e9},
+          },
           'years': [
             {'year': 2026, 'revenue': 2.7e12, 'profit': 4.9e11}
           ],
@@ -129,8 +135,8 @@ class FakeServer {
     return http.Response.bytes(utf8.encode(jsonEncode(data)), 200);
   }
 
-  Future<AppState> state({bool signedIn = true, bool hindi = false}) {
-    SharedPreferences.setMockInitialValues({'hindi': hindi});
+  Future<AppState> state({bool signedIn = true, bool hindi = false, List<String> done = const []}) {
+    SharedPreferences.setMockInitialValues({'hindi': hindi, 'done': done});
     FlutterSecureStorage.setMockInitialValues(signedIn ? {'token': 'secret'} : {});
     return AppState.load(Api(client: MockClient(_answer)));
   }

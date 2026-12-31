@@ -9,6 +9,13 @@ prices, let go to sell. It uses NIFTY 50 closing prices saved in
 `frontend_flutter/assets/nifty.json`, and every stock page has the same ride on that
 stock's own five years.
 
+There are ten lessons. Five come before any chart: what a share is, why prices move, one
+company or fifty, cheap or expensive, fees and tax. Each ends with a question on a new
+case. The other five ask whether indicators work. The fee and tax rates are in
+`frontend_flutter/lib/core/costs.dart`; check them after every Budget.
+`assets/fifty.json` holds month-end values of ₹10,000 in 48 of the NIFTY 50 companies of
+December 2021.
+
 | Folder | What it is |
 |---|---|
 | `frontend_flutter` | The app (Flutter 3.50) |

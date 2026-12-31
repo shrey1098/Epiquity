@@ -10,17 +10,16 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/words.dart';
 import '../widgets/common.dart';
+import '../widgets/guess.dart';
+import '../widgets/lesson_frame.dart';
 import '../widgets/toys.dart';
 
-void openLesson(BuildContext context, Lesson lesson, Stock stock) => Navigator.of(context)
-    .push(MaterialPageRoute<void>(builder: (_) => LessonScreen(lesson: lesson, stock: stock), fullscreenDialog: true));
-
-/// A lesson in four steps, worked through on one real stock: feel the idea, find it on
+/// A lesson about one indicator in four steps, worked through on one real stock: feel the idea, find it on
 /// the chart, guess what happened after real signals, then see the full record.
 class LessonScreen extends StatefulWidget {
   const LessonScreen({super.key, required this.lesson, required this.stock});
 
-  final Lesson lesson;
+  final SignalLesson lesson;
   final Stock stock;
 
   @override
@@ -39,89 +38,24 @@ class _LessonScreenState extends State<LessonScreen> {
       setState(() => _step++);
       return;
     }
-    context.appNow.markDone(widget.lesson.id);
-    final next = lessons.indexOf(widget.lesson) + 1;
-    if (next < lessons.length) {
-      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-          builder: (_) => LessonScreen(lesson: lessons[next], stock: widget.stock), fullscreenDialog: true));
-    } else {
-      Navigator.of(context).pop();
-    }
+    finishLesson(context, widget.lesson, widget.stock);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final last = lessons.last == widget.lesson;
-    final waiting = _step == 2 && !_guessed;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(gutter, 10, gutter - 6, 6),
-                child: Row(children: [
-                  for (var i = 0; i < _steps; i++)
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        // Earlier steps can be revisited
-                        onTap: i < _step ? () => setState(() => _step = i) : null,
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 6, top: 20, bottom: 20),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 300),
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: i <= _step ? context.c.accent : context.c.raised,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 6),
-                  RoundButton(
-                    icon: Icons.close_rounded,
-                    label: context.t('Close', 'बंद करें'),
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                ]),
-              ),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: Duration(milliseconds: context.moves ? 320 : 0),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  layoutBuilder: (current, previous) =>
-                      Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-                  child: SingleChildScrollView(
-                    key: ValueKey(_step),
-                    padding: const EdgeInsets.fromLTRB(gutter, 6, gutter, 24),
-                    child: _step == 0 ? _Idea(widget.lesson) : _withData(),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 16),
-                child: PrimaryButton(
-                  switch (_step) {
-                    0 => context.t('See it on ${widget.stock.ticker}', '${widget.stock.ticker} पर देखें'),
-                    1 => context.t('Now test it', 'अब इसे परखें'),
-                    2 => context.t('See the full record', 'पूरा रिकॉर्ड देखें'),
-                    _ => last ? context.t('Finish', 'पूरा करें') : context.t('Next lesson', 'अगला पाठ'),
-                  },
-                  quiet: waiting,
-                  onTap: _next,
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LessonFrame(
+        steps: _steps,
+        step: _step,
+        onBack: (step) => setState(() => _step = step),
+        button: switch (_step) {
+          0 => context.t('See it on ${widget.stock.ticker}', '${widget.stock.ticker} पर देखें'),
+          1 => context.t('Now test it', 'अब इसे परखें'),
+          2 => context.t('See the full record', 'पूरा रिकॉर्ड देखें'),
+          _ => lastWords(context, widget.lesson),
+        },
+        waiting: _step == 2 && !_guessed,
+        onNext: _next,
+        child: _step == 0 ? LessonIdea(widget.lesson) : _withData(),
+      );
 
   Widget _withData() => Loader<LessonData>(
         key: ValueKey(_step),
@@ -139,29 +73,13 @@ class _LessonScreenState extends State<LessonScreen> {
       );
 }
 
-class _Idea extends StatelessWidget {
-  const _Idea(this.lesson);
-  final Lesson lesson;
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Poster(context.t(lesson.question.$1, lesson.question.$2)),
-        const SizedBox(height: 14),
-        Text(context.t(lesson.idea.$1, lesson.idea.$2), style: Type.body.copyWith(fontSize: 18)),
-        const SizedBox(height: 22),
-        LessonToy(lesson.id),
-        const SizedBox(height: 12),
-        Text(context.t(lesson.play.$1, lesson.play.$2), style: Type.body.copyWith(color: context.c.muted)),
-      ]);
-}
-
 /// The levels that turn a reading into a signal, for drawing. MACD compares two lines instead.
 const _levels = {'rsi': (30.0, 70.0), 'stochastic': (30.0, 70.0), 'donchian': (20.0, 80.0), 'cmf': (-0.05, 0.05)};
 
 class _Read extends StatefulWidget {
   const _Read(this.lesson, this.stock, this.data);
 
-  final Lesson lesson;
+  final SignalLesson lesson;
   final Stock stock;
   final LessonData data;
 
@@ -363,7 +281,7 @@ Paint _stroke(Color colour, double width) => Paint()
 class _Guess extends StatefulWidget {
   const _Guess(this.lesson, this.stock, this.data, {required this.onFinished});
 
-  final Lesson lesson;
+  final SignalLesson lesson;
   final Stock stock;
   final LessonData data;
   final VoidCallback onFinished;
@@ -458,41 +376,12 @@ class _GuessState extends State<_Guess> with SingleTickerProviderStateMixin {
           const SizedBox(height: 18),
           AnimatedSwitcher(
             duration: Duration(milliseconds: context.moves ? 260 : 0),
-            child: done ? _result(event) : _choices(),
+            child: done ? _result(event) : HigherLower(key: const ValueKey('choices'), chosen: _saidUp, onChoose: _answer),
           ),
         ]);
       },
     );
   }
-
-  Widget _choices() => Row(key: const ValueKey('choices'), children: [
-        for (final (i, up) in [true, false].indexed) ...[
-          if (i == 1) const SizedBox(width: 12),
-          Expanded(
-            child: Tappable(
-              onTap: _saidUp == null ? () => _answer(up) : null,
-              child: AnimatedOpacity(
-                opacity: _saidUp == null || _saidUp == up ? 1 : 0.3,
-                duration: const Duration(milliseconds: 200),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 96),
-                  decoration: BoxDecoration(
-                    color: _saidUp == up ? context.c.accent : context.c.surface,
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(up ? Icons.north_east_rounded : Icons.south_east_rounded,
-                        size: 28, color: _saidUp == up ? Palette.ink : context.c.text),
-                    const SizedBox(height: 4),
-                    Text(up ? context.t('Higher', 'ऊपर') : context.t('Lower', 'नीचे'),
-                        style: Type.heading.copyWith(color: _saidUp == up ? Palette.ink : context.c.text)),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ]);
 
   Widget _result(SignalEvent event) {
     final you = _saidUp == event.rose;
@@ -605,7 +494,7 @@ class _GuessPainter extends CustomPainter {
 class _Record extends StatelessWidget {
   const _Record(this.lesson, this.stock, this.data);
 
-  final Lesson lesson;
+  final SignalLesson lesson;
   final Stock stock;
   final LessonData data;
 

@@ -26,6 +26,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/nifty.json
+    - assets/fifty.json
     - fonts/OFL.txt
   fonts:
     - family: Anek

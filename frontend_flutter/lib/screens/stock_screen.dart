@@ -12,12 +12,12 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/words.dart';
 import '../widgets/common.dart';
+import '../widgets/lesson_frame.dart';
 import '../widgets/position_map.dart';
 import '../widgets/price_chart.dart';
 import '../widgets/ridge.dart';
 import '../widgets/rolling_number.dart';
 import 'hold_screen.dart';
-import 'lesson_screen.dart';
 
 /// [from] is the shape that was tapped, for the page to open out of.
 void openStock(BuildContext context, Stock stock, {Rect? from}) {

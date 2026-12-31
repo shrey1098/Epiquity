@@ -7,8 +7,8 @@ import '../core/lessons.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/lesson_frame.dart';
 import '../widgets/toys.dart';
-import 'lesson_screen.dart';
 
 class LearnScreen extends StatefulWidget {
   const LearnScreen({super.key});
@@ -38,7 +38,9 @@ class _LearnScreenState extends State<LearnScreen> {
           child: Row(children: [
             Expanded(
               child: Text(
-                done == 0 ? context.t('Five short lessons', 'पाँच छोटे पाठ') : context.t('$done of 5 done', '5 में से $done पूरे'),
+                done == 0
+                    ? context.t('${lessons.length} short lessons', '${lessons.length} छोटे पाठ')
+                    : context.t('$done of ${lessons.length} done', '${lessons.length} में से $done पूरे'),
                 style: Type.title,
               ),
             ),
@@ -85,15 +87,23 @@ class _LearnScreenState extends State<LearnScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 18),
-        for (final lesson in lessons)
-          if (lesson != next) PageColumn(child: LessonRow(lesson, stock)),
+        for (final (title, course) in [
+          (context.t('Before you buy anything', 'कुछ भी ख़रीदने से पहले'), basics),
+          (context.t('Do these signals work?', 'क्या ये संकेत काम करते हैं?'), signals),
+        ]) ...[
+          const SizedBox(height: 30),
+          PageColumn(child: Text(title, style: Type.title)),
+          const SizedBox(height: 6),
+          for (final lesson in course)
+            if (lesson != next) PageColumn(child: LessonRow(lesson, stock)),
+        ],
       ]),
     );
   }
 }
 
-/// The lesson to do now, with its toy ready to be touched.
+/// The lesson to do now. Its toy is only a picture here: a finger on it should scroll the
+/// page. It comes alive inside the lesson.
 class _NextLesson extends StatelessWidget {
   const _NextLesson(this.lesson, this.stock);
 
@@ -104,11 +114,20 @@ class _NextLesson extends StatelessWidget {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Poster(context.t(lesson.question.$1, lesson.question.$2), size: 58),
         const SizedBox(height: 18),
-        LessonToy(lesson.id, key: ValueKey(lesson.id)),
+        Tappable(
+          onTap: () => openLesson(context, lesson, stock),
+          label: context.t('Open this lesson', 'यह पाठ खोलें'),
+          child: IgnorePointer(child: LessonToy(lesson.id, key: ValueKey(lesson.id))),
+        ),
         const SizedBox(height: 16),
         SizedBox(
           width: double.infinity,
-          child: PrimaryButton(context.t('Learn ${lesson.name}', '${lesson.name} सीखें'), onTap: () => openLesson(context, lesson, stock)),
+          child: PrimaryButton(
+              switch (lesson) {
+                SignalLesson(:final name) => context.t('Learn $name', '$name सीखें'),
+                BasicLesson() => context.t('Start this lesson', 'यह पाठ शुरू करें'),
+              },
+              onTap: () => openLesson(context, lesson, stock)),
         ),
       ]);
 }
@@ -138,7 +157,7 @@ class LessonRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(context.t(lesson.question.$1, lesson.question.$2), style: Type.heading),
               const SizedBox(height: 2),
-              Text(lesson.name, style: Type.body.copyWith(color: c.muted)),
+              Text(context.t(lesson.label.$1, lesson.label.$2), style: Type.body.copyWith(color: c.muted)),
             ]),
           ),
           const SizedBox(width: 10),
@@ -169,6 +188,35 @@ class _Glyph extends CustomPainter {
     final ball = fill(c.accent);
 
     switch (id) {
+      case 'own':
+        final middle = Offset(w * 0.48, h * 0.53);
+        canvas.drawCircle(middle, w * 0.32, fill(c.line));
+        canvas.drawArc(Rect.fromCircle(center: middle + const Offset(5, -5), radius: w * 0.32), -math.pi / 2, math.pi * 0.42, true, ball);
+      case 'why':
+        final hope = h * 0.27;
+        canvas.drawRRect(RRect.fromLTRBR(w * 0.36, hope, w * 0.64, h * 0.68, const Radius.circular(4)), fill(c.down.withValues(alpha: 0.4)));
+        for (var x = w * 0.1; x < w * 0.9; x += 10) {
+          canvas.drawLine(Offset(x, hope), Offset(x + 5, hope), line(c.text, 2.5));
+        }
+        canvas.drawCircle(Offset(w / 2, h * 0.68), 12, ball);
+      case 'basket':
+        for (final (x, top) in [(0.2, 0.62), (0.54, 0.2)]) {
+          canvas.drawRRect(RRect.fromLTRBR(w * x, h * 0.17, w * (x + 0.26), h * 0.83, const Radius.circular(6)), fill(c.line));
+          canvas.drawRRect(RRect.fromLTRBR(w * x, h * top, w * (x + 0.26), h * 0.83, const Radius.circular(6)), ball);
+        }
+      case 'dear':
+        for (var i = 0; i < 16; i++) {
+          final x = w * 0.17 + i % 4 * w * 0.168, y = h * 0.83 - (i ~/ 4 + 1) * h * 0.168;
+          canvas.drawRRect(RRect.fromLTRBR(x + 1.5, y + 1.5, x + w * 0.168 - 1.5, y + h * 0.168 - 1.5, const Radius.circular(3)), fill(i < 7 ? c.accent : c.line));
+        }
+      case 'costs':
+        final glass = RRect.fromLTRBR(w * 0.27, h * 0.15, w * 0.73, h * 0.77, const Radius.circular(8));
+        canvas.drawRRect(glass, fill(c.line));
+        canvas.save();
+        canvas.clipRRect(glass);
+        canvas.drawRect(Rect.fromLTRB(0, h * 0.4, w, h), ball);
+        canvas.restore();
+        canvas.drawCircle(Offset(w * 0.5, h * 0.88), 4, ball);
       case 'rsi':
         final at = Offset(w / 2, h * 0.27);
         for (final x in [w * 0.17, w * 0.83]) {

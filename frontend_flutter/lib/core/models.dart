@@ -112,3 +112,20 @@ class SignalEvent {
   bool get rose => change > 0;
   bool get right => signal == 'Buy' ? change > 0 : change < 0;
 }
+
+/// What one share earned in the company's last full year, in rupees.
+class PerShare {
+  PerShare(this.stock, this.price, Json j)
+      : yearEnd = DateTime.parse(j['yearEnd']),
+        profit = (j['profit'] as num).toDouble(),
+        dividend = (j['dividend'] as num?)?.toDouble(),
+        shares = (j['shares'] as num?)?.toDouble();
+
+  final Stock stock;
+  final double price, profit;
+  final double? dividend, shares;
+  final DateTime yearEnd;
+
+  /// Years of last year's profit in the price: P/E.
+  double get years => price / profit;
+}
