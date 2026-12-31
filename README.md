@@ -1,17 +1,18 @@
 # Epiquity
 
-Research NSE stocks and learn the analysis as you go: every indicator comes with a
-Buy / Hold / Sell signal, the reason for it, and a lesson.
+Research NSE stocks and learn the analysis as you go, in English and Hindi. Every
+indicator comes with a Buy / Hold / Sell signal and the reason for it. Five of them have
+a lesson worked through on the stock you are looking at.
 
 | Folder | What it is |
 |---|---|
-| `frontend_flutter` | The app (Flutter 3.0) |
+| `frontend_flutter` | The app (Flutter 3.50) |
 | `backend` | Accounts, watchlists, search and news (Express, MongoDB) |
 | `epiquity_stock_api` | Prices, statements and signals (FastAPI, Yahoo Finance) |
 
 ## Run it
 
-You need MongoDB, Node 18 or later, Python 3.12 and Flutter 3.0.
+You need MongoDB, Node 18 or later, Python 3.12 and Flutter 3.50.
 
 ```sh
 # 1. Stock API, on port 8000
@@ -30,10 +31,32 @@ cd frontend_flutter
 flutter run --dart-define=API_URL=http://10.0.2.2:3000
 ```
 
-Load the stock list once: register a user, set `isAdmin: true` on it in the `users`
-collection, then open `http://localhost:3000/stockstodb?apiToken=<token>`.
+Release builds only talk to an `https` backend. Debug builds also accept `http`.
+
+Load the stock list once: create an account in the app, set `isAdmin: true` on it in the
+`users` collection, then sign in and load the list:
+
+```sh
+curl localhost:3000/api/register/login -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"..."}'
+curl localhost:3000/stockstodb -H 'Authorization: Bearer <apiToken from above>'
+```
 
 Google sign-in and news stay off until their keys are set in `backend/.env`.
+
+## How a stock is read
+
+There is no single rating. Two readings answer two questions:
+
+- **Trend**, from weekly candles: has it been rising or falling for months?
+- **Price**, from daily candles: has it moved too fast in the last few days?
+
+Together they give nine verdicts, which are the nine tiles in the app. The groups are in
+`util_technicals.py`, the readings in `position.py`, and the sentences in the app's
+`lib/core/words.dart`.
+
+Neither reading predicts prices. `backtest.py` checks this on past data, and the app says
+so where it shows a reading.
 
 ## Test it
 
@@ -43,5 +66,5 @@ cd backend && npm test
 cd frontend_flutter && flutter test
 ```
 
-`python backtest.py` in `epiquity_stock_api` checks the overall rating against past
-prices. Run it after changing any signal.
+`python backtest.py` in `epiquity_stock_api` checks both readings against past prices. Run
+it after changing any signal.

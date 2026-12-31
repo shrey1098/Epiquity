@@ -1,41 +1,41 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:frontend_flutter/screens/authScreen.dart';
-import 'package:frontend_flutter/screens/homeScreen.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const EpiquityApp());
+import 'core/api.dart';
+import 'core/app_state.dart';
+import 'core/theme.dart';
+import 'screens/home_screen.dart';
+import 'screens/sign_in_screen.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Anek Devanagari'], await rootBundle.loadString('fonts/OFL.txt'));
+  });
+  runApp(EpiquityApp(await AppState.load(Api())));
 }
 
-class EpiquityApp extends StatefulWidget {
-  const EpiquityApp({Key? key}) : super(key: key);
-  @override
-  State<EpiquityApp> createState() => _EpiquityAppState();
-}
-
-class _EpiquityAppState extends State<EpiquityApp> {
-  final Future<String?> _token = const FlutterSecureStorage().read(key: 'token');
+class EpiquityApp extends StatelessWidget {
+  const EpiquityApp(this.state, {super.key});
+  final AppState state;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Epiquity',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-        primaryColor: const Color.fromARGB(255, 227, 137, 19),
-        secondaryHeaderColor: const Color.fromARGB(255, 227, 137, 19),
-        visualDensity: VisualDensity.adaptivePlatformDensity,
-      ),
-      home: FutureBuilder<String?>(
-        future: _token,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Scaffold(backgroundColor: Colors.black);
-          }
-          return snapshot.data == null ? const AuthScreen() : const HomeScreen();
-        },
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppScope(
+        state: state,
+        child: Builder(
+          builder: (context) {
+            final signedIn = context.app.signedIn;
+            return MaterialApp(
+              // Signing in or out starts again from a clean first screen
+              key: ValueKey(signedIn),
+              title: 'Epiquity',
+              debugShowCheckedModeBanner: false,
+              theme: themeFor(Brightness.light),
+              darkTheme: themeFor(Brightness.dark),
+              home: signedIn ? const HomeScreen() : const WelcomeScreen(),
+            );
+          },
+        ),
+      );
 }

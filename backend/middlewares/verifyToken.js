@@ -1,29 +1,25 @@
 import { User } from "../models/user.js";
 import { hashToken } from "../utils/tokenHandler.js";
 
-const verifyToken = (req, res, next) => {
-    const apiToken = req.query.apiToken;
-    //console.log(apiToken);
-    if (apiToken){
-        const hToken = hashToken(apiToken)
-        //console.log(hToken)
-        User.findOne({apiToken: hToken}, function (err, user) {
-            //console.log(user)
-            if (err) {
-                return res.status(404).send(err)
-            }
-            if (!user){
-                return res.status(404).json({message:'user not found'})
-            }
-            else{
-                res.locals._id = user._id
-                res.locals.isAdmin = user.isAdmin
-                next()
-            }
-        })
-    }else{
-        res.status(404).json({message:'apiToken not provided'})
+// The app sends "Authorization: Bearer <token>". ?apiToken=<token> also works, but ends up in logs.
+const verifyToken = async (req, res, next) => {
+    const apiToken = req.get("Authorization")?.replace(/^Bearer /, "") || req.query.apiToken;
+    if (typeof apiToken !== "string" || !apiToken) {
+        return res.status(401).json({ message: 'apiToken not provided' });
     }
-}
+    try {
+        const user = await User.findOne({ apiToken: hashToken(apiToken) });
+        if (!user) {
+            return res.status(401).json({ message: 'user not found' });
+        }
+        res.locals._id = user._id;
+        res.locals.isAdmin = user.isAdmin;
+        res.locals.apiToken = apiToken;
+        next();
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ message: 'Could not check the token' });
+    }
+};
 
-export {verifyToken}
+export { verifyToken };

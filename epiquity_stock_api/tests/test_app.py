@@ -20,6 +20,7 @@ class FakeTicker:
         {pd.Timestamp("2026-03-31"): [12.5, None, 5_000_000.0], pd.Timestamp("2025-03-31"): [1.0, 2.0, 3.0]},
         index=["Basic EPS", "Gross Profit", "Total Revenue"])
     balance_sheet = cashflow = pd.DataFrame()
+    info = {"financialCurrency": "USD"}
 
     def __init__(self, symbol):
         self.symbol = symbol
@@ -58,13 +59,30 @@ def test_financials_use_latest_year_and_skip_blanks():
     assert statement == {"Year ending (amounts in thousands)": "31 Mar 2026", "Total Revenue": "5,000", "Basic EPS": "12.50"}
 
 
-def test_allinfo():
+def test_financials_by_year(monkeypatch):
+    statement = pd.DataFrame({pd.Timestamp("2026-03-31"): [20.0, 2.0], pd.Timestamp("2025-03-31"): [10.0, 1.0],
+                              pd.Timestamp("2024-03-31"): [None, 1.0]}, index=["Total Revenue", "Net Income"])
+    monkeypatch.setattr(FakeTicker, "income_stmt", statement)
+    result = client.get("/api/stocks/ITC.NS/financials").json()
+    assert result["years"] == [{"year": 2025, "revenue": 10, "profit": 1}, {"year": 2026, "revenue": 20, "profit": 2}]
+    assert result["currency"] == "USD"
+
+
+def test_an_index_has_no_financials():
+    assert client.get("/api/stocks/INDEX/financials").status_code == 404
+
+
+def test_allinfo_and_summary():
     info = client.get("/api/stocks/ITC.NS/allinfo").json()
-    assert info["rating"]["status"] and len(info["technical"]) == 16 and "Open" in info["pricerange"][-1]
+    summary = client.get("/api/stocks/ITC.NS/summary").json()
+    assert len(info["technical"]) == 16 and len(info["position"]["trail"]) == 10
+    assert info["year"]["low"] <= info["today"]["low"]
+    assert len(summary["spark"]) == 60 and summary["position"]["trend"] == info["position"]["trend"]
 
 
-def test_allinfo_without_statements():
-    assert client.get("/api/stocks/INDEX/allinfo").json()["financials"]["incomeStatement"] == {}
+def test_lesson():
+    assert client.get("/api/stocks/ITC.NS/lesson/rsi").json()["events"] is not None
+    assert client.get("/api/stocks/ITC.NS/lesson/nope").status_code == 404
 
 
 @pytest.mark.parametrize("body, status", [({"isAdmin": True}, 200), ({"message": "Not Authorised"}, 403), (None, 403)])

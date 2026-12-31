@@ -1,0 +1,78 @@
+/// Words the server sends as codes, in English and Hindi.
+library;
+
+const statusWords = {
+  'Strong Buy': ('Strong buy', 'ज़ोरदार ख़रीद'),
+  'Buy': ('Buy', 'ख़रीद'),
+  'Hold': ('Hold', 'रुकें'),
+  'Sell': ('Sell', 'बिक्री'),
+  'Strong Sell': ('Strong sell', 'ज़ोरदार बिक्री'),
+  'No signal': ('No signal', 'कोई संकेत नहीं'),
+};
+
+/// Keyed by trend, then price. A short verdict, then what it usually means.
+const verdicts = {
+  ('Up', 'Oversold'): (
+    ('Rising for months, but fell fast lately.', 'महीनों से चढ़ रहा है, पर हाल में तेज़ी से गिरा।'),
+    (
+      'People call this a dip. Some dips recover, and some are the start of a longer fall.',
+      'लोग इसे “डिप” कहते हैं। कुछ डिप संभल जाते हैं, और कुछ लंबी गिरावट की शुरुआत होते हैं।'
+    ),
+  ),
+  ('Up', 'Normal'): (
+    ('Rising for months, at a steady pace.', 'महीनों से चढ़ रहा है, आराम की चाल से।'),
+    (
+      'Nothing looks stretched. Trends like this end too, usually without a warning.',
+      'कुछ भी खिंचा हुआ नहीं लगता। ऐसे रुझान भी ख़त्म होते हैं, अक्सर बिना चेतावनी के।'
+    ),
+  ),
+  ('Up', 'Overbought'): (
+    ('Rising for months, and rose fast lately.', 'महीनों से चढ़ रहा है, और हाल में तेज़ी से चढ़ा।'),
+    (
+      'It is popular right now. A strong stock can stay stretched for weeks, or give it all back.',
+      'अभी इसकी बहुत माँग है। मज़बूत शेयर हफ़्तों खिंचा रह सकता है, या सारी बढ़त लौटा सकता है।'
+    ),
+  ),
+  ('Sideways', 'Oversold'): (
+    ('Going nowhere for months, but fell fast lately.', 'महीनों से कहीं नहीं गया, पर हाल में तेज़ी से गिरा।'),
+    (
+      'It is near the low end of its usual range. That range can break.',
+      'यह अपने सामान्य दायरे के निचले सिरे के पास है। यह दायरा टूट भी सकता है।'
+    ),
+  ),
+  ('Sideways', 'Normal'): (
+    ('Going nowhere in particular.', 'किसी ख़ास दिशा में नहीं जा रहा।'),
+    (
+      'Buyers and sellers are evenly matched. There is little for these indicators to say.',
+      'ख़रीदार और बेचने वाले बराबरी पर हैं। इन संकेतकों के पास कहने को ज़्यादा कुछ नहीं है।'
+    ),
+  ),
+  ('Sideways', 'Overbought'): (
+    ('Going nowhere for months, but rose fast lately.', 'महीनों से कहीं नहीं गया, पर हाल में तेज़ी से चढ़ा।'),
+    (
+      'It could be the start of something, or one good week. It is too early to tell.',
+      'यह किसी नई शुरुआत का संकेत हो सकता है, या बस एक अच्छा हफ़्ता। अभी कहना जल्दी है।'
+    ),
+  ),
+  ('Down', 'Oversold'): (
+    ('Falling for months, and fell fast lately.', 'महीनों से गिर रहा है, और हाल में तेज़ी से गिरा।'),
+    (
+      'It may bounce, but cheap can get cheaper. Find out why it is falling first.',
+      'यह उछल सकता है, पर सस्ता और सस्ता हो सकता है। पहले पता करें कि यह गिर क्यों रहा है।'
+    ),
+  ),
+  ('Down', 'Normal'): (
+    ('Falling for months, at a steady pace.', 'महीनों से गिर रहा है, धीमी चाल से।'),
+    (
+      'Nothing here says the fall is over. A slow slide is easy to ignore.',
+      'ऐसा कुछ नहीं दिखता कि गिरावट ख़त्म हो गई है। धीमी गिरावट को नज़रअंदाज़ करना आसान है।'
+    ),
+  ),
+  ('Down', 'Overbought'): (
+    ('Falling for months, but rose fast lately.', 'महीनों से गिर रहा है, पर हाल में तेज़ी से चढ़ा।'),
+    (
+      'Falling stocks often jump on the way down. One good week does not end a long fall.',
+      'गिरते शेयर अक्सर बीच-बीच में उछलते हैं। एक अच्छा हफ़्ता लंबी गिरावट ख़त्म नहीं करता।'
+    ),
+  ),
+};

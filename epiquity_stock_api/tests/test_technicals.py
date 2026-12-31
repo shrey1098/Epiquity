@@ -13,7 +13,7 @@ def candles(close, volume=1000):
     return pd.DataFrame({"Open": close, "High": close * 1.01, "Low": close * 0.99, "Close": close, "Volume": volume})
 
 
-def random_walk(seed=1, days=250):
+def random_walk(seed=1, days=900):
     steps = np.random.default_rng(seed).normal(0, 0.015, days)
     df = candles(100 * np.exp(np.cumsum(steps)))
     # Close somewhere different within the day's range each day
@@ -52,10 +52,9 @@ def test_signals_do_not_depend_on_share_price():
 
 
 def test_direction_of_trend_indicators():
-    curve = 0.002 * np.arange(250) ** 2
+    curve = 0.0002 * np.arange(900) ** 2
     rising, falling = t.analyse(candles(200 + curve)), t.analyse(candles(200 - curve))
-    for name in ("Awesome Oscillator", "Rate Of Change", "True Strength Index", "Ease Of Movement", "Force Index",
-                 "KST Oscillator", "MACD"):
+    for name in t.TREND.keys() - {"Accumulation Distribution", "Chaikin Money Flow"}:
         assert (rising[name]["status"], falling[name]["status"]) == ("Buy", "Sell"), name
 
 
@@ -67,11 +66,11 @@ def test_ease_of_movement_uses_volume():
 
 def test_shape_the_app_relies_on():
     for result in t.analyse(random_walk()).values():
-        assert list(result) == ["value", "reason", "status"]
-        assert result["reason"]
+        assert set(result) == {"value", "status", "reason"}
+        assert result["reason"]["en"] and result["reason"]["hi"]
 
 
-@pytest.mark.parametrize("days", [1, 30, 59])
+@pytest.mark.parametrize("days", [0, 1, 30, 59])
 def test_new_listing_gives_no_signal_and_valid_json(days):
     results = t.analyse(random_walk(days=days))
     assert {r["status"] for r in results.values()} == {"No signal"} and len(results) == 16
@@ -79,26 +78,26 @@ def test_new_listing_gives_no_signal_and_valid_json(days):
 
 
 def test_minimum_history_is_enough_for_every_indicator():
-    assert all(r["value"] is not None for r in t.analyse(random_walk(days=t.MIN_CANDLES)).values())
+    results = t.evaluate(t.INDICATORS, random_walk(days=t.MIN_CANDLES))
+    assert all(r["value"] is not None for r in results.values())
 
 
-def test_indicators_not_shown_in_the_app_yet():
-    df = random_walk()
-    c, h, l, v = df["Close"], df["High"], df["Low"], df["Volume"]
-    for result in (t.onBalanceVolume(c, v), t.boolingerBands(c), t.averageDirectionalMovement(h, l, c),
-                   t.aroonIndicator(h, l), t.detrendedPriceOscillator(c), t.exponentialMovingAverage(c),
-                   t.ichimoku(h, l)):
-        assert result["value"] is not None and result["status"] in ("Buy", "Hold", "Sell")
+def test_trend_is_weekly_and_price_is_daily():
+    # A long climb with a sharp dip in the last two weeks
+    close = np.concatenate([100 + (np.arange(890) / 50) ** 2, np.linspace(414, 395, 10)])
+    results = t.analyse(candles(close))
+    assert results["True Strength Index"]["status"] == "Buy"
+    assert "Buy" in results["Relative Strength Index"]["status"]  # oversold
 
 
-@pytest.mark.parametrize("statuses, expected", [
-    (["Buy"] * 8 + ["Sell"] * 2, "Strong Buy"),
-    (["Buy"] * 4 + ["Hold"] * 4 + ["Sell"] * 2, "Buy"),
-    (["Buy"] * 5 + ["Sell"] * 5, "Hold"),
-    (["Sell"] * 4 + ["Hold"] * 4 + ["Buy"] * 2, "Sell"),
-    (["Strong Sell"] * 8, "Strong Sell"),
-    (["Buy"] * 3 + ["No signal"] * 20, "Strong Buy"),
-    (["No signal"], "No signal"),
-])
-def test_overall_rating(statuses, expected):
-    assert t.overall_rating({i: {"status": s} for i, s in enumerate(statuses)})["status"] == expected
+def test_new_listing_gets_price_before_trend():
+    results = t.analyse(random_walk(days=100))
+    assert results["Relative Strength Index"]["value"] is not None
+    assert results["MACD"]["status"] == "No signal"
+
+
+def test_the_current_week_is_dated_by_its_last_day():
+    days = pd.bdate_range("2026-12-07", "2026-12-30")
+    df = pd.DataFrame({c: range(len(days)) for c in ["Open", "High", "Low", "Close", "Volume"]}, index=days)
+    dates = [str(d.date()) for d in t.weekly(df).index]
+    assert dates == ["2026-12-11", "2026-12-18", "2026-12-25", "2026-12-30"]

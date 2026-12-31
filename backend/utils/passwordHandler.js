@@ -1,4 +1,4 @@
-import { randomBytes, scrypt } from "crypto";
+import { randomBytes, scrypt, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 
 const scryptAsync = promisify(scrypt);
@@ -10,4 +10,9 @@ const hashPassword = async (password) => {
     return `${salt}:${hash.toString("hex")}`;
 };
 
-export { hashPassword };
+const verifyPassword = async (password, stored) => {
+    const [salt, hash] = stored.split(":");
+    return timingSafeEqual(Buffer.from(hash, "hex"), await scryptAsync(password, salt, 64));
+};
+
+export { hashPassword, verifyPassword };

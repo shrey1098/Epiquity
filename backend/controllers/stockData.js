@@ -33,6 +33,10 @@ const getStockTechnicals = (req, res) => forward(req, res, "technicals");
 
 const getStockFinancials = (req, res) => forward(req, res, "financials");
 
+const getStockSummary = (req, res) => forward(req, res, "summary");
+
+const getStockLesson = (req, res) => forward(req, res, `lesson/${encodeURIComponent(req.query.indicator)}`);
+
 const getStockAllInfo = async (req, res) => {
     const { symbol } = req.query;
     if (!symbol) {
@@ -41,16 +45,17 @@ const getStockAllInfo = async (req, res) => {
     try {
         // Must match exactly: a partial match for TI.NS finds MARUTI.NS
         const stock = await Stocks.findOne({ yahooFinanceSymbol: String(symbol).toUpperCase() });
-        if (!stock) {
+        // An index such as ^NSEI has numbers but is not a company in the database
+        if (!stock && !String(symbol).startsWith("^")) {
             return res.status(404).json({ message: "Stock not found" });
         }
-        const numbers = await makeRequest(getStocksApiEndpoint(stock.yahooFinanceSymbol, "allinfo"));
+        const numbers = await makeRequest(getStocksApiEndpoint(stock?.yahooFinanceSymbol ?? symbol, "allinfo"));
         return res.status(200).json({
-            name: stock.name,
-            tickername: stock.symbol,
-            marketcap: stock.marketCap,
-            industry: stock.industry,
-            sector: stock.sector,
+            name: stock?.name,
+            tickername: stock?.symbol,
+            marketcap: stock?.marketCap,
+            industry: stock?.industry,
+            sector: stock?.sector,
             Numbers: numbers,
         });
     } catch (error) {
@@ -58,4 +63,4 @@ const getStockAllInfo = async (req, res) => {
     }
 };
 
-export { getStockPriceRange, getStockPrice, getStockTechnicals, getStockFinancials, getStockAllInfo };
+export { getStockPriceRange, getStockPrice, getStockTechnicals, getStockFinancials, getStockSummary, getStockLesson, getStockAllInfo };

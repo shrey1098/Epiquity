@@ -1,6 +1,6 @@
 import express from 'express';
 import { verifyToken } from '../middlewares/verifyToken.js';
-import { getStockPriceRange, getStockPrice, getStockTechnicals, getStockFinancials, getStockAllInfo } from '../controllers/stockData.js';
+import { getStockPriceRange, getStockPrice, getStockTechnicals, getStockFinancials, getStockSummary, getStockLesson, getStockAllInfo } from '../controllers/stockData.js';
 
 const router = express.Router();
 
@@ -34,6 +34,20 @@ router.get('/financials', verifyToken, (req, res) => {
     // Body: {symbol}
     // Response: {message, data}
     getStockFinancials(req, res);
+}
+);
+
+router.get('/summary', verifyToken, (req, res) => {
+    // Usage: GET /api/stockData/summary?symbol=AAPL&apiToken=<token>
+    // Response: {symbol, price, spark, position}
+    getStockSummary(req, res);
+}
+);
+
+router.get('/lesson', verifyToken, (req, res) => {
+    // Usage: GET /api/stockData/lesson?symbol=AAPL&indicator=rsi&apiToken=<token>
+    // indicator: rsi, macd, stochastic, donchian or cmf
+    getStockLesson(req, res);
 }
 );
 

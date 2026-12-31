@@ -1,0 +1,114 @@
+typedef Json = Map<String, dynamic>;
+
+class Price {
+  Price(Json j)
+      : value = (j['price'] as num).toDouble(),
+        change = (j['change'] as num).toDouble(),
+        percent = (j['change_percent'] as num).toDouble();
+
+  final double value, change, percent;
+}
+
+/// How a group of indicators votes. See position.py in the stock API.
+class Reading {
+  Reading(Json j)
+      : label = j['label'],
+        score = (j['score'] as num?)?.toDouble(),
+        buy = j['buy'],
+        sell = j['sell'],
+        total = j['total'];
+
+  /// Up, Sideways or Down for the trend; Oversold, Normal or Overbought for the price.
+  final String? label;
+  final double? score;
+  final int buy, sell, total;
+}
+
+class Position {
+  Position(Json j)
+      : trend = Reading(j['trend']),
+        price = Reading(j['price']),
+        trail = [
+          for (final point in j['trail'] ?? const []) ((point[0] as num).toDouble(), (point[1] as num).toDouble())
+        ];
+
+  final Reading trend, price;
+
+  /// Recent (price score, trend score) pairs, oldest first.
+  final List<(double, double)> trail;
+
+  bool get known => trend.label != null && price.label != null;
+}
+
+class Summary {
+  Summary(Json j)
+      : price = Price(j['price']),
+        spark = [for (final v in j['spark']) (v as num).toDouble()],
+        position = Position(j['position']);
+
+  final Price price;
+  final List<double> spark;
+  final Position position;
+}
+
+class Stock {
+  const Stock(this.symbol, this.name, {this.summary});
+
+  Stock.fromSearch(Json j) : this(j['yahooFinanceSymbol'], j['name']);
+
+  Stock.fromWatchlist(Json j)
+      : this(j['symbol'], j['name'], summary: j['summary'] == null ? null : Summary(j['summary']));
+
+  final String symbol, name;
+  final Summary? summary;
+
+  /// RELIANCE.NS is Yahoo's name for it; people know it as RELIANCE.
+  String get ticker => symbol.replaceFirst('.NS', '');
+
+  static const nifty = Stock('^NSEI', 'NIFTY 50');
+  static const popular = [
+    Stock('RELIANCE.NS', 'Reliance Industries'),
+    Stock('TCS.NS', 'Tata Consultancy Services'),
+    Stock('HDFCBANK.NS', 'HDFC Bank'),
+    Stock('ITC.NS', 'ITC'),
+    Stock('TATASTEEL.NS', 'Tata Steel'),
+    Stock('MARUTI.NS', 'Maruti Suzuki'),
+  ];
+}
+
+/// One indicator worked through on a stock's own history.
+class LessonData {
+  LessonData(Json j)
+      : weekly = j['candle'] == 'week',
+        dates = [for (final d in j['dates']) DateTime.parse(d)],
+        close = [for (final v in j['close']) (v as num).toDouble()],
+        lines = {
+          for (final MapEntry(:key, :value) in (j['lines'] as Json).entries)
+            key: [for (final v in value) (v as num?)?.toDouble()]
+        },
+        status = List<String>.from(j['status']),
+        reasons = (j['reasons'] as Json).map((k, v) => MapEntry(k, (v['en'], v['hi']))),
+        events = [for (final e in j['events']) SignalEvent(e['index'], e['signal'], (e['change'] as num).toDouble())],
+        outcomeCandles = j['outcomeCandles'];
+
+  final bool weekly;
+  final List<DateTime> dates;
+  final List<double> close;
+  final Map<String, List<double?>> lines;
+  final List<String> status;
+  final Map<String, (String, String)> reasons;
+  final List<SignalEvent> events;
+  final int outcomeCandles;
+}
+
+/// The first day of a new signal, and how far the price had moved some candles later.
+class SignalEvent {
+  const SignalEvent(this.index, this.signal, this.change);
+
+  final int index;
+  final String signal;
+  final double change;
+
+  bool get rose => change > 0;
+  bool get right => signal == 'Buy' ? change > 0 : change < 0;
+}

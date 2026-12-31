@@ -1,6 +1,7 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import passport from "passport";
-import { registerUserEmail } from '../controllers/register.js';
+import { registerUserEmail, loginUserEmail } from '../controllers/register.js';
 import { googleEnabled } from '../controllers/googleregister.js';
 import { decryptToken } from '../utils/tokenHandler.js';
 
@@ -13,10 +14,27 @@ router.post('/email', (req, res) => {
     registerUserEmail(req, res);
 }
 );
+// Slows down password guessing
+const loginLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, message: { message: 'Too many attempts. Try again in 15 minutes.' } });
+
+router.post('/login', loginLimit, (req, res) => {
+// Usage: POST /api/register/login
+// Body: {email, password}
+// Response: {apiToken, username}
+    loginUserEmail(req, res);
+}
+);
 router.get('/email', (req, res) => {
 // Usage: GET /api/register/email
 // render html page with form to register
     res.sendFile('/emailRegister.html', {root: './views'});
+}
+);
+
+router.get('/methods', (req, res) => {
+// Usage: GET /api/register/methods
+// Response: {google}: whether to offer Google sign-in
+    res.status(200).json({ google: googleEnabled });
 }
 );
 

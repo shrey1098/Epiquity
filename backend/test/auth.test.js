@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
 const { User } = await import("../models/user.js");
-const { registerUserEmail } = await import("../controllers/register.js");
+const { registerUserEmail, loginUserEmail } = await import("../controllers/register.js");
 const { findOrCreateGoogleUser } = await import("../controllers/googleregister.js");
 const { requireAdmin } = await import("../middlewares/requireAdmin.js");
 const { generateToken, hashToken, decryptToken } = await import("../utils/tokenHandler.js");
@@ -34,6 +34,21 @@ test("email sign-up rejects bad input", async () => {
         assert.equal((await register({ ...good, ...bad })).code, 400, JSON.stringify(bad));
     }
     assert.equal(saved, undefined);
+});
+
+test("sign-in returns the same token, and only for the right password", async () => {
+    const { body } = await register({ username: "a", password: "secret", email: "a@b.co" });
+    const signIn = async (user, password) => {
+        User.findOne = async () => user;
+        const res = fakeResponse();
+        await loginUserEmail({ body: { email: "a@b.co", password } }, res);
+        return res;
+    };
+    assert.equal((await signIn(saved, "secret")).body.apiToken, body.apiToken);
+    assert.equal((await signIn(saved, "wrong")).code, 401);
+    assert.equal((await signIn(null, "secret")).code, 401);
+    assert.equal((await signIn({ googleId: "1" }, "secret")).code, 401);
+    assert.equal((await signIn({ password: "old-plaintext" }, "old-plaintext")).code, 401);
 });
 
 test("a new Google user gets the token that was saved", async () => {

@@ -32,17 +32,30 @@ def format_statement(statement: pd.DataFrame) -> dict:
     return result
 
 
+def yearly_results(statement: pd.DataFrame) -> list:
+    """Revenue and profit for each year, oldest first."""
+    rows = ("Total Revenue", "Net Income")
+    if not all(row in statement.index for row in rows):
+        return []
+    years = statement.loc[list(rows)].dropna(axis="columns").iloc[:, ::-1]
+    return [{"year": year.year, "revenue": float(v["Total Revenue"]), "profit": float(v["Net Income"])}
+            for year, v in years.items()]
+
+
 @cached(TTLCache(maxsize=2000, ttl=6 * 60 * 60), lock=Lock())
 def get_stock_fins(symbol: str) -> dict:
     """
     Get stock financials for a given symbol.
     """
     ticker = yf.Ticker(symbol)
+    income = ticker.income_stmt
     result = {
-        "incomeStatement": format_statement(ticker.income_stmt),
+        "years": yearly_results(income),
+        "currency": ticker.info.get("financialCurrency", "INR"),
+        "incomeStatement": format_statement(income),
         "balanceSheet": format_statement(ticker.balance_sheet),
         "cashFlow": format_statement(ticker.cashflow),
     }
-    if not any(result.values()):
+    if not any(result[name] for name in ("incomeStatement", "balanceSheet", "cashFlow")):
         raise StockDataError(f"No financial statements for {symbol}")
     return result

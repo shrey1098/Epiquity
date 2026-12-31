@@ -3,17 +3,29 @@ import { Stocks } from "../models/stocks.js";
 import { getStocksApiEndpoint, makeRequest } from "../stock_api_endpoints/endpoints.js";
 
 const getWatchList = async (req, res) => {
-    // get all watchlist items for the user
+    // all watchlist items for the user, each with its stock and current summary
     try {
         const watchlist = await Watchlist.find({ user: res.locals._id });
-        // for every object in the watchlist array fetch the stock object from the stocks collection and get its current price and add it to the watchlist object
-        const watchlistWithStockPrice = await Promise.all(watchlist.map(async (watchlistItem) => {
-            const stock = await Stocks.findById(watchlistItem.stock);
-            const stockPrice = await makeRequest(getStocksApiEndpoint(stock.yahooFinanceSymbol, 'price'));
-            return { ...watchlistItem.toObject(), stockPrice };
-        }
-        ));
-        return res.status(200).json(watchlistWithStockPrice);
+        const items = await Promise.all(watchlist.map(async (item) => {
+            const stock = await Stocks.findById(item.stock);
+            if (!stock) {
+                return null;
+            }
+            // One stock without data must not hide the rest of the list
+            const summary = await makeRequest(getStocksApiEndpoint(stock.yahooFinanceSymbol, 'summary')).catch((error) => {
+                console.error(error);
+                return null;
+            });
+            return {
+                symbol: stock.yahooFinanceSymbol,
+                name: stock.name,
+                sector: stock.sector,
+                addedPrice: item.price,
+                addedOn: item.date,
+                summary,
+            };
+        }));
+        return res.status(200).json(items.filter(Boolean));
     }
     catch (error) {
         console.error(error);

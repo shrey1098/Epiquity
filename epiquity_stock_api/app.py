@@ -3,14 +3,17 @@ import os
 from typing import Union
 from urllib import error, parse, request
 
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from databaseTask import write_to_db
+from lessons import LESSONS, get_lesson
+from position import position, trail
 from util_financials import get_stock_fins
 from util_stocks import StockDataError, get_history, get_stock_price_current, get_stock_price_range
-from util_technicals import get_stock_tech, overall_rating
+from util_technicals import HISTORY_DAYS, analyse, get_stock_tech
 
 BACKEND_URL = os.environ.get("BACKEND_URL", "http://localhost:3000")
 
@@ -66,24 +69,43 @@ def get_stock_financials(symbol: str):
     return get_stock_fins(symbol)
 
 
+@app.get("/api/stocks/{symbol}/summary")
+def get_stock_summary(symbol: str):
+    """
+    Enough for one row in a list: price, the last 60 closes and the current position.
+    """
+    history = get_history(symbol, HISTORY_DAYS)
+    return {
+        "symbol": symbol,
+        "price": get_stock_price_current(symbol),
+        "spark": history["Close"].tail(60).round(2).tolist(),
+        "position": position(analyse(history)),
+    }
+
+
 @app.get("/api/stocks/{symbol}/allinfo")
 def get_stock_allinfo(symbol: str):
     """
-    Get stock all info for a given symbol.
+    Everything about today except the financials, which are slower to load.
     """
-    technicals = get_stock_tech(symbol)
-    try:
-        financials = get_stock_fins(symbol)
-    except StockDataError:
-        # Indexes and new listings have prices but no statements
-        financials = {"incomeStatement": {}, "balanceSheet": {}, "cashFlow": {}}
+    history = get_history(symbol, HISTORY_DAYS)
+    technicals = analyse(history)
+    today = history.iloc[-1]
+    year = history.loc[history.index[-1] - pd.DateOffset(years=1):]
     return {
         "price": get_stock_price_current(symbol),
-        "pricerange": get_history(symbol, 30).to_dict(orient="records"),
-        "financials": financials,
+        "today": {"open": today["Open"], "high": today["High"], "low": today["Low"], "volume": today["Volume"]},
+        "year": {"high": year["High"].max(), "low": year["Low"].min()},
         "technical": technicals,
-        "rating": overall_rating(technicals),
+        "position": {**position(technicals), "trail": trail(history)},
     }
+
+
+@app.get("/api/stocks/{symbol}/lesson/{indicator}")
+def get_stock_lesson(symbol: str, indicator: str):
+    if indicator not in LESSONS:
+        raise HTTPException(status_code=404, detail="Unknown lesson")
+    return get_lesson(symbol, indicator)
 
 
 def is_admin(api_token: str) -> bool:
