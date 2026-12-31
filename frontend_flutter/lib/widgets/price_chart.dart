@@ -5,29 +5,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 
-/// A small line without axes, for lists.
-class Sparkline extends StatelessWidget {
-  const Sparkline(this.values, {super.key, this.width = 72, this.height = 34, this.colour});
-
-  final List<double> values;
-  final double width, height;
-  final Color? colour;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-        size: Size(width, height),
-        painter: _LinePainter(_normalise(values), colour ?? context.c.muted, null, 1.8, context.c),
-      );
-}
-
-/// The main price line. Drag across it to read any day. Changing [values] morphs one
-/// shape into the other.
+/// The price as a horizon: the page rises to meet the [sky]. Drag across it to read any
+/// day. Changing [values] morphs one shape into the other.
 class PriceChart extends StatefulWidget {
-  const PriceChart({super.key, required this.values, this.height = 210, this.onScrub, required this.label});
+  const PriceChart({super.key, required this.values, this.height = 210, this.onScrub, required this.label, required this.sky});
 
   final List<double> values;
   final double height;
   final String label;
+  final Color sky;
 
   /// Called with the index under the finger, and with null when it lifts.
   final ValueChanged<int?>? onScrub;
@@ -94,9 +80,7 @@ class _PriceChartState extends State<PriceChart> with SingleTickerProviderStateM
                 animation: _controller,
                 builder: (context, _) => CustomPaint(
                   size: Size(box.maxWidth, widget.height),
-                  painter: _LinePainter(_shape(Curves.easeInOutCubic.transform(_controller.value)), context.c.text,
-                      _at, 2.4, context.c,
-                      main: true),
+                  painter: _Horizon(_shape(Curves.easeInOutCubic.transform(_controller.value)), _at, widget.sky, context.c),
                 ),
               ),
             ),
@@ -120,20 +104,18 @@ List<double> _normalise(List<double> values) {
   });
 }
 
-class _LinePainter extends CustomPainter {
-  _LinePainter(this.shape, this.colour, this.at, this.stroke, this.c, {this.main = false});
+class _Horizon extends CustomPainter {
+  _Horizon(this.shape, this.at, this.sky, this.c);
 
   final List<double> shape;
-  final double stroke;
-  final Color colour;
   final double? at;
+  final Color sky;
   final Palette c;
-  final bool main;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final top = main ? 14.0 : 2.0, bottom = main ? 22.0 : 2.0;
-    final end = main ? 12.0 : 0.0;
+    // The page stays level after the last price, so the marker has ground to stand on
+    const end = 26.0, top = 14.0, bottom = 34.0;
     Offset point(double fraction) {
       final i = fraction * (shape.length - 1);
       final left = i.floor(), right = i.ceil();
@@ -141,46 +123,29 @@ class _LinePainter extends CustomPainter {
       return Offset(fraction * (size.width - end), top + (1 - v) * (size.height - top - bottom));
     }
 
-    final path = Path();
+    final path = Path()..moveTo(0, size.height + 1);
     for (var i = 0; i < shape.length; i++) {
       final p = point(i / (shape.length - 1));
-      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+      path.lineTo(p.dx, p.dy);
     }
-    if (main) {
-      final area = Path.from(path)
-        ..lineTo(size.width, point(1).dy)
-        ..lineTo(size.width, size.height)
-        ..lineTo(0, size.height)
-        ..close();
-      canvas.drawPath(
-        area,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [colour.withValues(alpha: 0.13), colour.withValues(alpha: 0)],
-          ).createShader(Offset.zero & size),
-      );
-    }
+    canvas.drawRect(Offset.zero & size, Paint()..color = sky);
     canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round
-        ..color = colour,
+      path
+        ..lineTo(size.width, point(1).dy)
+        ..lineTo(size.width, size.height + 1)
+        ..close(),
+      Paint()..color = c.ground,
     );
-    if (!main) return;
+
     final dot = point(at ?? 1);
     if (at != null) {
-      canvas.drawLine(Offset(dot.dx, 0), Offset(dot.dx, size.height), Paint()..color = c.muted..strokeWidth = 1);
+      canvas.drawLine(Offset(dot.dx, 0), dot, Paint()..color = textOn(sky)..strokeWidth = 2);
+      canvas.drawLine(dot, Offset(dot.dx, size.height), Paint()..color = c.muted..strokeWidth = 2);
     }
-    canvas.drawCircle(dot, 8, Paint()..color = c.ground);
-    canvas.drawCircle(dot, 5.5, Paint()..color = c.accent);
+    canvas.drawCircle(dot, 11, Paint()..color = c.ground);
+    canvas.drawCircle(dot, 7.5, Paint()..color = c.text);
   }
 
   @override
-  bool shouldRepaint(_LinePainter old) =>
-      old.shape != shape || old.at != at || old.colour != colour || old.c != c;
+  bool shouldRepaint(_Horizon old) => old.shape != shape || old.at != at || old.sky != sky || old.c != c;
 }

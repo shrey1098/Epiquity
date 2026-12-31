@@ -8,9 +8,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/words.dart';
 import '../widgets/common.dart';
-import '../widgets/position_map.dart';
-import '../widgets/price_chart.dart';
-import '../widgets/rolling_number.dart';
+import '../widgets/range.dart';
 import 'learn_screen.dart';
 import 'search_screen.dart';
 import 'stock_screen.dart';
@@ -30,10 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final c = context.c;
     return Scaffold(
       extendBody: true,
-      body: SafeArea(
-        bottom: false,
-        child: IndexedStack(index: _tab, children: const [_Today(), LearnScreen()]),
-      ),
+      body: IndexedStack(index: _tab, children: const [_Today(), LearnScreen()]),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.only(bottom: 14),
         child: Center(
@@ -59,8 +54,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Container(
                   width: 62,
                   height: 52,
-                  decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(21)),
-                  child: const Icon(Icons.search_rounded, color: Palette.ink, size: 26),
+                  decoration: BoxDecoration(color: c.text, borderRadius: BorderRadius.circular(21)),
+                  child: Icon(Icons.search_rounded, color: c.ground, size: 26),
                 ),
               ),
             ]),
@@ -130,87 +125,94 @@ class _TodayState extends State<_Today> {
     final app = context.app;
     final c = context.c;
     final stocks = app.watchlist;
+    final nifty = _nifty;
     final next = lessons.where((l) => !app.isDone(l.id)).firstOrNull;
+    final position = nifty?.position;
+    final verdict = verdicts[(position?.trend.label, position?.price.label)];
+    final sky = skyFor(position?.price.label, 0);
+    final ink = textOn(sky);
+    final failed = _problem != null && (nifty == null || stocks == null);
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      color: Palette.ink,
-      backgroundColor: c.accent,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(top: 14, bottom: 130),
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: gutter),
-                child: Row(children: [
-                  Expanded(child: Text('Epiquity', style: Type.title)),
-                  const LanguageButton(),
-                  const SizedBox(width: 10),
-                  RoundButton(icon: Icons.person_outline_rounded, label: context.t('Account', 'खाता'), onTap: () => _account(context)),
-                ]),
-              ),
-              if (_problem case final problem? when _nifty == null || stocks == null)
-                Padding(padding: const EdgeInsets.all(gutter), child: Problem(error: problem, onRetry: _load)),
-              _market(),
-              const SizedBox(height: 38),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: gutter),
-                child: stocks == null
-                    ? (_problem == null ? const LoadingBlock(height: 320) : null)
-                    : stocks.isEmpty
-                        ? _FirstStocks()
-                        : _Watchlist(stocks),
-              ),
-              if (next != null && (stocks?.isNotEmpty ?? false)) ...[
-                const SizedBox(height: 40),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: gutter),
-                  child: LessonCard(next, stocks!.first),
+    return SkyStatus(
+      sky: sky,
+      child: RefreshIndicator(
+        onRefresh: _load,
+        color: c.ground,
+        backgroundColor: c.text,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+          padding: const EdgeInsets.only(bottom: 130),
+          children: [
+            ColoredBox(
+              color: sky,
+              child: SafeArea(
+                bottom: false,
+                child: PageColumn(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      Expanded(child: Text('Epiquity', style: Type.title.copyWith(color: ink))),
+                      LanguageButton(on: sky),
+                      const SizedBox(width: 10),
+                      RoundButton(icon: Icons.person_outline_rounded, label: context.t('Account', 'खाता'), on: sky, onTap: () => _account(context)),
+                    ]),
+                    const SizedBox(height: 26),
+                    // Four lines, so that nothing jumps when the words arrive
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 214),
+                      child: nifty == null
+                          ? null
+                          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(
+                                marketOpen(DateTime.now())
+                                    ? context.t('The market, open now', 'बाज़ार, अभी खुला है')
+                                    : context.t('The market, closed now', 'बाज़ार, अभी बंद है'),
+                                style: Type.heading.copyWith(color: ink),
+                              ),
+                              const SizedBox(height: 6),
+                              if (verdict != null) Poster(context.t(verdict.$1.$1, verdict.$1.$2), size: 58, colour: ink),
+                            ]),
+                    ),
+                  ]),
                 ),
-              ],
+              ),
+            ),
+            if (failed)
+              Padding(padding: const EdgeInsets.only(top: 28), child: PageColumn(child: Problem(error: _problem!, onRetry: _load)))
+            else if (nifty != null && stocks != null)
+              MountainRange(
+                stocks: [Stock(Stock.nifty.symbol, Stock.nifty.name, summary: nifty), ...stocks],
+                sky: sky,
+                onOpen: (stock, from) => openStock(context, stock, from: from),
+              )
+            else
+              const Padding(padding: EdgeInsets.only(top: 28), child: PageColumn(child: LoadingBlock(height: 320))),
+            if (stocks != null && !failed) ...[
+              if (stocks.length < 4)
+                PageColumn(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const SizedBox(height: 32),
+                    Text(
+                      stocks.isEmpty ? context.t('Add a company you know.', 'कोई कंपनी जोड़ें जिसे आप जानते हैं।') : context.t('Add another', 'एक और जोड़ें'),
+                      style: stocks.isEmpty ? Type.display : Type.heading,
+                    ),
+                    const SizedBox(height: 14),
+                    const _Suggestions(),
+                  ]),
+                ),
+              if (next != null && stocks.isNotEmpty)
+                PageColumn(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const SizedBox(height: 36),
+                    Text(context.t('Your next lesson', 'आपका अगला पाठ'), style: Type.title),
+                    const SizedBox(height: 6),
+                    LessonRow(next, stocks.first),
+                  ]),
+                ),
             ],
-          ),
+          ],
         ),
       ),
-    );
-  }
-
-  Widget _market() {
-    final nifty = _nifty;
-    final c = context.c;
-    if (nifty == null) {
-      return _problem != null
-          ? const SizedBox.shrink()
-          : const Padding(padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 0), child: LoadingBlock(height: 270));
-    }
-    final verdict = verdicts[(nifty.position.trend.label, nifty.position.price.label)];
-    return Tappable(
-      onTap: () => openStock(context, Stock('^NSEI', 'NIFTY 50', summary: nifty)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(gutter, 22, gutter, 0),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(
-              marketOpen(DateTime.now())
-                  ? context.t('NIFTY 50, market open', 'NIFTY 50, बाज़ार खुला है')
-                  : context.t('NIFTY 50, market closed', 'NIFTY 50, बाज़ार बंद है'),
-              style: Type.heading.copyWith(color: c.muted),
-            ),
-            SizedBox(height: 72 * MediaQuery.textScalerOf(context).scale(1), child: RollingNumber(rupees(nifty.price.value), style: Type.price)),
-            Move('${signed(nifty.price.change)} (${signed(nifty.price.percent, '%')})', change: nifty.price.change),
-          ]),
-        ),
-        const SizedBox(height: 8),
-        PriceChart(values: nifty.spark, height: 130, label: context.t('NIFTY over the last 60 days', 'पिछले 60 दिनों में NIFTY')),
-        if (verdict != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
-            child: Text(context.t(verdict.$1.$1, verdict.$1.$2), style: Type.heading),
-          ),
-      ]),
     );
   }
 
@@ -243,15 +245,6 @@ class _TodayState extends State<_Today> {
       );
 }
 
-class _FirstStocks extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(context.t('Start with a company you know.', 'किसी ऐसी कंपनी से शुरू करें जिसे आप जानते हैं।'), style: Type.display),
-        const SizedBox(height: 18),
-        const _Suggestions(),
-      ]);
-}
-
 /// Well-known companies that are not in the watchlist yet. One tap adds them.
 class _Suggestions extends StatelessWidget {
   const _Suggestions();
@@ -279,54 +272,4 @@ class _Suggestions extends StatelessWidget {
               ),
             ),
       ]);
-}
-
-class _Watchlist extends StatelessWidget {
-  const _Watchlist(this.stocks);
-  final List<Stock> stocks;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.c;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(context.t('Where your stocks stand', 'आपके शेयर कहाँ खड़े हैं'), style: Type.title),
-      const SizedBox(height: 16),
-      WatchlistMap(stocks: stocks, onOpen: (s) => openStock(context, s)),
-      const SizedBox(height: 26),
-      for (final stock in stocks)
-        Tappable(
-          onTap: () => openStock(context, stock),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 13),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(stock.ticker, style: Type.heading, overflow: TextOverflow.ellipsis),
-                  Text(stock.name, style: Type.small.copyWith(color: c.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ]),
-              ),
-              if (stock.summary case final summary?) ...[
-                const SizedBox(width: 12),
-                Sparkline(summary.spark),
-                const SizedBox(width: 16),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 92),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text(rupees(summary.price.value), style: Type.figure),
-                    Move(signed(summary.price.percent, '%'), change: summary.price.change, style: Type.figure.copyWith(fontSize: 15)),
-                  ]),
-                ),
-              ] else
-                Text(context.t('Loading price', 'दाम आ रहा है'), style: Type.small.copyWith(color: c.muted)),
-            ]),
-          ),
-        ),
-      if (stocks.length < 4) ...[
-        const SizedBox(height: 20),
-        Text(context.t('Add another', 'एक और जोड़ें'), style: Type.heading),
-        const SizedBox(height: 12),
-        const _Suggestions(),
-      ],
-    ]);
-  }
 }

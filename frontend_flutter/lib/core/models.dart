@@ -63,7 +63,7 @@ class Stock {
   final Summary? summary;
 
   /// RELIANCE.NS is Yahoo's name for it; people know it as RELIANCE.
-  String get ticker => symbol.replaceFirst('.NS', '');
+  String get ticker => symbol.startsWith('^') ? name : symbol.replaceFirst('.NS', '');
 
   static const nifty = Stock('^NSEI', 'NIFTY 50');
   static const popular = [

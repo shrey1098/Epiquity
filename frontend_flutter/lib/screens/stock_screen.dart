@@ -14,11 +14,19 @@ import '../core/words.dart';
 import '../widgets/common.dart';
 import '../widgets/position_map.dart';
 import '../widgets/price_chart.dart';
+import '../widgets/ridge.dart';
 import '../widgets/rolling_number.dart';
+import 'hold_screen.dart';
 import 'lesson_screen.dart';
 
-void openStock(BuildContext context, Stock stock) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StockScreen(stock)));
+/// [from] is the shape that was tapped, for the page to open out of.
+void openStock(BuildContext context, Stock stock, {Rect? from}) {
+  Widget page(BuildContext _) => StockScreen(stock);
+  // iPhones keep their own transition, because it carries the swipe back
+  Navigator.of(context).push(from == null || Theme.of(context).platform == TargetPlatform.iOS
+      ? MaterialPageRoute<void>(builder: page)
+      : RidgeRoute<void>(from: from, builder: page));
+}
 
 class StockScreen extends StatefulWidget {
   const StockScreen(this.stock, {super.key});
@@ -41,6 +49,7 @@ class _StockScreenState extends State<StockScreen> {
   int _range = 365;
   int? _at;
   ApiException? _chartError;
+  late Position? _position = widget.stock.summary?.position;
   Timer? _timer;
 
   @override
@@ -90,133 +99,152 @@ class _StockScreenState extends State<StockScreen> {
     }
   }
 
+  Future<Json> _loadDetails() async {
+    final Json data = (await context.appNow.api.details(widget.stock.symbol))['Numbers'];
+    if (mounted) setState(() => _position = Position(data['position']));
+    return data;
+  }
+
   @override
   Widget build(BuildContext context) {
     final watching = context.app.watching(widget.stock.symbol);
     final index = widget.stock.symbol.startsWith('^');
+    final sky = skyFor(_position?.price.label, 0.4);
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(padding: const EdgeInsets.only(bottom: 60), children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(gutter, 10, gutter, 0),
-                child: Row(children: [
-                  RoundButton(
-                    icon: Icons.arrow_back_rounded,
-                    label: context.t('Back', 'वापस'),
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                  const Spacer(),
-                  const LanguageButton(),
-                  if (!index) ...[
-                    const SizedBox(width: 10),
-                    RoundButton(
-                      icon: watching ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
-                      label: watching ? context.t('Remove from your stocks', 'अपने शेयरों से हटाएँ') : context.t('Add to your stocks', 'अपने शेयरों में जोड़ें'),
-                      filled: watching,
-                      onTap: _toggleWatch,
-                    ),
-                  ],
+      body: SkyStatus(
+        sky: sky,
+        child: ListView(physics: const ClampingScrollPhysics(), padding: const EdgeInsets.only(bottom: 60), children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            color: sky,
+            child: SafeArea(
+              bottom: false,
+              child: PageColumn(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    RoundButton(icon: Icons.arrow_back_rounded, label: context.t('Back', 'वापस'), on: sky, onTap: () => Navigator.of(context).pop()),
+                    const Spacer(),
+                    LanguageButton(on: sky),
+                    if (!index) ...[
+                      const SizedBox(width: 10),
+                      RoundButton(
+                        icon: watching ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+                        label: watching ? context.t('Remove from your stocks', 'अपने शेयरों से हटाएँ') : context.t('Add to your stocks', 'अपने शेयरों में जोड़ें'),
+                        filled: watching,
+                        on: sky,
+                        onTap: _toggleWatch,
+                      ),
+                    ],
+                  ]),
+                  const SizedBox(height: 22),
+                  _header(textOn(sky)),
                 ]),
               ),
-              _header(),
-              _chart(),
-              const SizedBox(height: 34),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: gutter),
+            ),
+          ),
+          _chart(sky),
+          const SizedBox(height: 36),
+          Loader<Json>(
+            height: 420,
+            load: _loadDetails,
+            frame: (child) => PageColumn(child: child),
+            builder: (context, data) => _Standing(widget.stock, data, _price),
+          ),
+          if (!index) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 44),
+              child: PageColumn(
                 child: Loader<Json>(
-                  height: 420,
-                  load: () async => (await context.appNow.api.details(widget.stock.symbol))['Numbers'],
-                  builder: (context, data) => _Standing(widget.stock, data, _price),
+                  height: 260,
+                  load: () => context.appNow.api.financials(widget.stock.symbol),
+                  onError: (e) => e.status == 404 ? const SizedBox.shrink() : null,
+                  builder: (context, data) => _Money(data),
                 ),
               ),
-              if (!index) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(gutter, 44, gutter, 0),
-                  child: Loader<Json>(
-                    height: 260,
-                    load: () => context.appNow.api.financials(widget.stock.symbol),
-                    onError: (e) => e.status == 404 ? const SizedBox.shrink() : null,
-                    builder: (context, data) => _Money(data),
-                  ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 44),
+              child: PageColumn(
+                child: Loader<List<Json>>(
+                  height: 0,
+                  load: () => context.appNow.api.news(widget.stock.symbol),
+                  // 503 means news is switched off on this server
+                  onError: (e) => e.status == 503 ? const SizedBox.shrink() : null,
+                  builder: (context, news) => news.isEmpty ? const SizedBox.shrink() : _News(news),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(gutter, 44, gutter, 0),
-                  child: Loader<List<Json>>(
-                    height: 0,
-                    load: () => context.appNow.api.news(widget.stock.symbol),
-                    // 503 means news is switched off on this server
-                    onError: (e) => e.status == 503 ? const SizedBox.shrink() : null,
-                    builder: (context, news) => news.isEmpty ? const SizedBox.shrink() : _News(news),
-                  ),
-                ),
-              ],
-            ]),
-          ),
-        ),
+              ),
+            ),
+          ],
+        ]),
       ),
     );
   }
 
-  Widget _header() {
-    final c = context.c;
+  /// The name, the verdict in one sentence, then the price.
+  Widget _header(Color ink) {
     final history = _histories[_range];
     final point = _at != null && history != null ? history[_at!] : null;
     final price = _price;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(gutter, 20, gutter, 0),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.stock.name, style: Type.heading.copyWith(color: c.muted)),
-        const SizedBox(height: 2),
-        SizedBox(
-          height: 72 * MediaQuery.textScalerOf(context).scale(1),
-          child: price == null && point == null
-              ? null
-              : RollingNumber(rupees(point?.$2 ?? price!.value), style: Type.price, instant: point != null),
+    final position = _position;
+    final verdict = verdicts[(position?.trend.label, position?.price.label)];
+    final figure = Type.price.copyWith(fontSize: 44, color: ink);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(widget.stock.name, style: Type.heading.copyWith(color: ink)),
+      const SizedBox(height: 6),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 168),
+        child: position == null
+            ? null
+            : Poster(
+                verdict == null ? context.t('Too new to read.', 'पढ़ने के लिए बहुत नया।') : context.t(verdict.$1.$1, verdict.$1.$2),
+                size: 58,
+                colour: ink,
+              ),
+      ),
+      const SizedBox(height: 18),
+      MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Builder(
+          builder: (context) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(
+              child: SizedBox(
+                height: 48 * MediaQuery.textScalerOf(context).scale(1),
+                child: price == null && point == null
+                    ? null
+                    : RollingNumber(rupees(point?.$2 ?? price!.value), style: figure, instant: point != null),
+              ),
+            ),
+            const SizedBox(width: 12),
+            if (point != null)
+              Text(day(point.$1, hindi: context.app.hindi), style: Type.figure.copyWith(color: ink))
+            else if (price != null)
+              Move('${signed(price.percent, '%')} ${context.t('today', 'आज')}', change: price.change, colour: ink),
+          ]),
         ),
-        if (point != null)
-          Text(day(point.$1, hindi: context.app.hindi), style: Type.figure.copyWith(color: c.muted))
-        else if (price != null)
-          Move(
-            context.t('${signed(price.change)} (${signed(price.percent, '%')}) today', 'आज ${signed(price.change)} (${signed(price.percent, '%')})'),
-            change: price.change,
-          )
-        else
-          Text(' ', style: Type.figure),
-      ]),
-    );
+      ),
+    ]);
   }
 
-  Widget _chart() {
+  Widget _chart(Color sky) {
     final c = context.c;
     final history = _histories[_range] ?? _histories.values.lastOrNull;
     final values = history?.map((p) => p.$2).toList() ?? widget.stock.summary?.spark;
     return Column(children: [
-      const SizedBox(height: 10),
       if (_chartError != null)
         Padding(
-          padding: const EdgeInsets.all(gutter),
-          child: Problem(error: _chartError!, onRetry: () => _loadHistory(_range)),
+          padding: const EdgeInsets.only(top: 24, bottom: 12),
+          child: PageColumn(child: Problem(error: _chartError!, onRetry: () => _loadHistory(_range))),
         )
-      else if (values == null)
-        const Padding(padding: EdgeInsets.symmetric(horizontal: gutter), child: LoadingBlock(height: 210))
       else
-        AnimatedOpacity(
-          // The old shape stays, dimmed, until the new range arrives
-          opacity: _histories.containsKey(_range) ? 1 : 0.4,
-          duration: const Duration(milliseconds: 200),
-          child: PriceChart(
-            values: _chartValues(values),
-            label: context.t('Price chart. Drag to read any day.', 'दाम का चार्ट। किसी भी दिन को देखने के लिए उँगली फिराएँ।'),
-            onScrub: _histories.containsKey(_range) ? (i) => setState(() => _at = i) : null,
-          ),
+        PriceChart(
+          values: _chartValues(values ?? const [0, 0]),
+          sky: sky,
+          height: 230,
+          label: context.t('Price chart. Drag to read any day.', 'दाम का चार्ट। किसी भी दिन को देखने के लिए उँगली फिराएँ।'),
+          onScrub: _histories.containsKey(_range) ? (i) => setState(() => _at = i) : null,
         ),
-      const SizedBox(height: 12),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: gutter),
+      PageColumn(
         child: Row(children: [
           for (final (days, name) in _ranges)
             Expanded(
@@ -252,7 +280,7 @@ class _StockScreenState extends State<StockScreen> {
   }
 }
 
-/// The verdict, the map, and the indicators behind each reading.
+/// What the verdict means, the map, and the indicators behind each reading.
 class _Standing extends StatelessWidget {
   const _Standing(this.stock, this.data, this.price);
 
@@ -269,66 +297,110 @@ class _Standing extends StatelessWidget {
     final day = data['today'] as Json, year = data['year'] as Json;
     final current = price?.value ?? (data['price']['price'] as num).toDouble();
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (verdict != null) ...[
-        Text(context.t(verdict.$1.$1, verdict.$1.$2), style: Type.display),
-        const SizedBox(height: 10),
-        Text(context.t(verdict.$2.$1, verdict.$2.$2), style: Type.body.copyWith(fontSize: 18)),
-        const SizedBox(height: 24),
-        PositionMap(position),
-        const SizedBox(height: 12),
-        Text(
-          context.t('The line is its path over the last month. This describes what has happened, not what comes next.',
-              'यह लाइन पिछले महीने का रास्ता है। यह बताता है कि क्या हो चुका है, यह नहीं कि आगे क्या होगा।'),
-          style: Type.small.copyWith(color: c.muted),
-        ),
-      ] else
-        Text(
-          context.t('This stock is too new to read. It needs about 14 months of prices.',
-              'यह शेयर अभी नया है। इसे पढ़ने के लिए लगभग 14 महीने के दाम चाहिए।'),
-          style: Type.title,
-        ),
-      const SizedBox(height: 40),
-      _Group(
-        title: context.t('Trend, over months', 'रुझान, महीनों का'),
-        reading: position.trend,
-        parts: (
-          context.t('say up', 'ऊपर'),
-          context.t('unsure', 'पक्का नहीं'),
-          context.t('say down', 'नीचे'),
-        ),
-        colours: (c.up, c.down),
-        names: _trendNames,
-        technicals: technicals,
-        stock: stock,
+    return Column(children: [
+      PageColumn(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (verdict != null) ...[
+            Text(context.t(verdict.$2.$1, verdict.$2.$2), style: Type.title),
+            const SizedBox(height: 24),
+            PositionMap(position),
+            const SizedBox(height: 12),
+            Text(
+              context.t('The line is its path over the last month. This describes what has happened, not what comes next.',
+                  'यह लाइन पिछले महीने का रास्ता है। यह बताता है कि क्या हो चुका है, यह नहीं कि आगे क्या होगा।'),
+              style: Type.small.copyWith(color: c.muted),
+            ),
+          ] else
+            Text(
+              context.t('This stock is too new to read. It needs about 14 months of prices.',
+                  'यह शेयर अभी नया है। इसे पढ़ने के लिए लगभग 14 महीने के दाम चाहिए।'),
+              style: Type.title,
+            ),
+        ]),
       ),
-      const SizedBox(height: 34),
-      _Group(
-        title: context.t('Price, over days', 'दाम, कुछ दिनों का'),
-        reading: position.price,
-        parts: (
-          context.t('say it fell too fast', 'कहते हैं तेज़ी से गिरा'),
-          context.t('say normal', 'सामान्य'),
-          context.t('say it rose too fast', 'कहते हैं तेज़ी से चढ़ा'),
-        ),
-        colours: (c.cold, c.hot),
-        names: _priceNames,
-        technicals: technicals,
-        stock: stock,
+      const SizedBox(height: 44),
+      _HoldBand(stock),
+      const SizedBox(height: 44),
+      PageColumn(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _Group(
+            title: context.t('Trend, over months', 'रुझान, महीनों का'),
+            reading: position.trend,
+            parts: (
+              context.t('say up', 'ऊपर'),
+              context.t('unsure', 'पक्का नहीं'),
+              context.t('say down', 'नीचे'),
+            ),
+            colours: (c.up, c.down),
+            names: _trendNames,
+            technicals: technicals,
+            stock: stock,
+          ),
+          const SizedBox(height: 34),
+          _Group(
+            title: context.t('Price, over days', 'दाम, कुछ दिनों का'),
+            reading: position.price,
+            parts: (
+              context.t('say it fell too fast', 'कहते हैं तेज़ी से गिरा'),
+              context.t('say normal', 'सामान्य'),
+              context.t('say it rose too fast', 'कहते हैं तेज़ी से चढ़ा'),
+            ),
+            colours: (c.cold, c.hot),
+            names: _priceNames,
+            technicals: technicals,
+            stock: stock,
+          ),
+          const SizedBox(height: 40),
+          _RangeLine(context.t('Today', 'आज'), day['low'], day['high'], current),
+          const SizedBox(height: 18),
+          _RangeLine(context.t('One year', 'एक साल'), year['low'], year['high'], current),
+          if (technicals['Average True Range']?['value'] != null) ...[
+            const SizedBox(height: 18),
+            Text(
+              context.t(technicals['Average True Range']['reason']['en'], technicals['Average True Range']['reason']['hi']),
+              style: Type.body.copyWith(color: c.muted),
+            ),
+          ],
+        ]),
       ),
-      const SizedBox(height: 40),
-      _RangeLine(context.t('Today', 'आज'), day['low'], day['high'], current),
-      const SizedBox(height: 18),
-      _RangeLine(context.t('One year', 'एक साल'), year['low'], year['high'], current),
-      if (technicals['Average True Range']?['value'] != null) ...[
-        const SizedBox(height: 18),
-        Text(
-          context.t(technicals['Average True Range']['reason']['en'], technicals['Average True Range']['reason']['hi']),
-          style: Type.body.copyWith(color: c.muted),
-        ),
-      ],
     ]);
   }
+}
+
+/// An invitation to feel five years of this stock with a thumb. Marigold is the colour of
+/// your own money everywhere in the app.
+class _HoldBand extends StatefulWidget {
+  const _HoldBand(this.stock);
+  final Stock stock;
+
+  @override
+  State<_HoldBand> createState() => _HoldBandState();
+}
+
+class _HoldBandState extends State<_HoldBand> {
+  bool _touched = false;
+
+  @override
+  Widget build(BuildContext context) => Tappable(
+        onTouch: (on) => setState(() => _touched = on),
+        onTap: () => openHold(context, widget.stock),
+        child: ColoredBox(
+          color: _touched ? Color.lerp(context.c.accent, Colors.white, 0.22)! : context.c.accent,
+          child: PageColumn(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Poster(context.t('Could you have held it?', 'क्या आप इसे थामे रख पाते?'), size: 58, colour: Palette.ink),
+                const SizedBox(height: 10),
+                Text(
+                  context.t('Five years of ${widget.stock.ticker}, with ₹10,000 under your thumb.', '${widget.stock.ticker} के पाँच साल, आपके अँगूठे के नीचे ₹10,000।'),
+                  style: Type.body.copyWith(color: Palette.ink, fontSize: 18),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
 }
 
 // In the order they are listed. The groups match TREND and PRICE in the stock API.
@@ -341,7 +413,8 @@ const _priceNames = [
   'Commodity Channel Index', 'Ultimate Oscillator',
 ];
 
-class _Group extends StatelessWidget {
+/// How a set of indicators voted. The indicators themselves are one tap away.
+class _Group extends StatefulWidget {
   const _Group({
     required this.title,
     required this.reading,
@@ -363,15 +436,24 @@ class _Group extends StatelessWidget {
   final Stock stock;
 
   @override
+  State<_Group> createState() => _GroupState();
+}
+
+class _GroupState extends State<_Group> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final _Group(:reading, :parts, :colours, :technicals) = widget;
+    final names = [for (final name in widget.names) if (technicals[name] != null) name];
     final votes = [
       (reading.buy, parts.$1, colours.$1),
       (reading.total - reading.buy - reading.sell, parts.$2, c.line),
       (reading.sell, parts.$3, colours.$2),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: Type.title),
+      Text(widget.title, style: Type.title),
       if (reading.total > 0) ...[
         const SizedBox(height: 12),
         Row(children: [
@@ -379,7 +461,7 @@ class _Group extends StatelessWidget {
             if (i > 0) const SizedBox(width: 3),
             Expanded(
               flex: count,
-              child: Container(height: 10, decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(5))),
+              child: Container(height: 22, decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(6))),
             ),
           ],
         ]),
@@ -394,9 +476,29 @@ class _Group extends StatelessWidget {
               ]),
         ]),
       ],
-      const SizedBox(height: 10),
-      for (final name in names)
-        if (technicals[name] case final Json indicator) _IndicatorRow(name, indicator, stock),
+      if (_open) const SizedBox(height: 10),
+      AnimatedSize(
+        duration: Duration(milliseconds: context.moves ? 320 : 1),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: Column(children: [
+          if (_open)
+            for (final name in names) _IndicatorRow(name, technicals[name], widget.stock),
+          const SizedBox(height: 14, width: double.infinity),
+        ]),
+      ),
+      if (names.isNotEmpty)
+        SizedBox(
+          width: double.infinity,
+          child: Semantics(
+            expanded: _open,
+            child: PrimaryButton(
+              _open ? context.t('Hide the indicators', 'संकेतक छिपाएँ') : context.t('See all ${names.length} indicators', 'सभी ${names.length} संकेतक देखें'),
+              quiet: true,
+              onTap: () => setState(() => _open = !_open),
+            ),
+          ),
+        ),
     ]);
   }
 }

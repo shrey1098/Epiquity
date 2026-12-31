@@ -4,6 +4,11 @@ Research NSE stocks and learn the analysis as you go, in English and Hindi. Ever
 indicator comes with a Buy / Hold / Sell signal and the reason for it. Five of them have
 a lesson worked through on the stock you are looking at.
 
+The app opens with "Can you hold?": keep your thumb down to stay invested through real
+prices, let go to sell. It uses NIFTY 50 closing prices saved in
+`frontend_flutter/assets/nifty.json`, and every stock page has the same ride on that
+stock's own five years.
+
 | Folder | What it is |
 |---|---|
 | `frontend_flutter` | The app (Flutter 3.50) |

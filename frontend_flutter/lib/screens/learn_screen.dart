@@ -7,6 +7,7 @@ import '../core/lessons.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/toys.dart';
 import 'lesson_screen.dart';
 
 class LearnScreen extends StatefulWidget {
@@ -28,73 +29,93 @@ class _LearnScreenState extends State<LearnScreen> {
     final stock = stocks.where((s) => s.symbol == _chosen).firstOrNull ?? stocks.first;
     final done = lessons.where((l) => app.isDone(l.id)).length;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView(padding: const EdgeInsets.only(top: 14, bottom: 130), children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: gutter),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Text(
-                    done == 0 ? context.t('Five short lessons', 'पाँच छोटे पाठ') : context.t('$done of 5 done', '5 में से $done पूरे'),
-                    style: Type.title,
-                  ),
-                ),
-                const LanguageButton(),
-              ]),
-              const SizedBox(height: 20),
-              Text(context.t('Learn them on ${stock.ticker}.', '${stock.ticker} पर सीखें।'), style: Type.display),
-              const SizedBox(height: 8),
-              Text(
-                context.t('Pick any stock. The charts and guesses come from its real history.', 'कोई भी शेयर चुनें। चार्ट और अंदाज़े उसके असली इतिहास से आते हैं।'),
-                style: Type.body.copyWith(color: c.muted),
+    final next = lessons.where((l) => !app.isDone(l.id)).firstOrNull;
+
+    return SafeArea(
+      bottom: false,
+      child: ListView(padding: const EdgeInsets.only(top: 10, bottom: 130), children: [
+        PageColumn(
+          child: Row(children: [
+            Expanded(
+              child: Text(
+                done == 0 ? context.t('Five short lessons', 'पाँच छोटे पाठ') : context.t('$done of 5 done', '5 में से $done पूरे'),
+                style: Type.title,
               ),
-            ]),
-          ),
-          const SizedBox(height: 16),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: gutter),
-            child: Row(children: [
-              for (final s in stocks)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Semantics(
-                    selected: s.symbol == stock.symbol,
-                    child: Tappable(
-                      onTap: () => setState(() => _chosen = s.symbol),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        constraints: const BoxConstraints(minHeight: 46),
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: s.symbol == stock.symbol ? c.text : c.surface,
-                          borderRadius: BorderRadius.circular(16),
+            ),
+            const LanguageButton(),
+          ]),
+        ),
+        if (next != null) ...[
+          const SizedBox(height: 18),
+          PageColumn(child: _NextLesson(next, stock)),
+        ],
+        const SizedBox(height: 30),
+        PageColumn(child: Text(context.t('Learn on a real stock', 'असली शेयर पर सीखें'), style: Type.heading)),
+        const SizedBox(height: 12),
+        Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: gutter),
+              child: Row(children: [
+                for (final s in stocks)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Semantics(
+                      selected: s.symbol == stock.symbol,
+                      child: Tappable(
+                        onTap: () => setState(() => _chosen = s.symbol),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          constraints: const BoxConstraints(minHeight: 46),
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: s.symbol == stock.symbol ? c.text : c.surface,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: ButtonText(s.ticker, style: Type.strong.copyWith(color: s.symbol == stock.symbol ? c.ground : c.text)),
                         ),
-                        child: ButtonText(s.ticker, style: Type.strong.copyWith(color: s.symbol == stock.symbol ? c.ground : c.text)),
                       ),
                     ),
                   ),
-                ),
-            ]),
-          ),
-          const SizedBox(height: 22),
-          for (final (i, lesson) in lessons.indexed)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
-              child: Arrive(order: i, child: LessonCard(lesson, stock)),
+              ]),
             ),
-        ]),
-      ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        for (final lesson in lessons)
+          if (lesson != next) PageColumn(child: LessonRow(lesson, stock)),
+      ]),
     );
   }
 }
 
-class LessonCard extends StatelessWidget {
-  const LessonCard(this.lesson, this.stock, {super.key});
+/// The lesson to do now, with its toy ready to be touched.
+class _NextLesson extends StatelessWidget {
+  const _NextLesson(this.lesson, this.stock);
+
+  final Lesson lesson;
+  final Stock stock;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Poster(context.t(lesson.question.$1, lesson.question.$2), size: 58),
+        const SizedBox(height: 18),
+        LessonToy(lesson.id, key: ValueKey(lesson.id)),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: PrimaryButton(context.t('Learn ${lesson.name}', '${lesson.name} सीखें'), onTap: () => openLesson(context, lesson, stock)),
+        ),
+      ]);
+}
+
+/// A lesson in a list.
+class LessonRow extends StatelessWidget {
+  const LessonRow(this.lesson, this.stock, {super.key});
 
   final Lesson lesson;
   final Stock stock;
@@ -105,35 +126,24 @@ class LessonCard extends StatelessWidget {
     final done = context.app.isDone(lesson.id);
     return Tappable(
       onTap: () => openLesson(context, lesson, stock),
-      child: Container(
-        decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(26)),
-        clipBehavior: Clip.antiAlias,
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            width: 112,
-            constraints: const BoxConstraints(minHeight: 118),
-            color: c.raised,
-            child: ClipRect(child: CustomPaint(painter: _Glyph(lesson.id, c))),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: ColoredBox(color: c.surface, child: CustomPaint(size: const Size.square(84), painter: _Glyph(lesson.id, c))),
           ),
-          const SizedBox(width: 18),
+          const SizedBox(width: 16),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(context.t(lesson.question.$1, lesson.question.$2), style: Type.heading),
-                const SizedBox(height: 3),
-                Text(lesson.name, style: Type.body.copyWith(color: c.muted)),
-              ]),
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(context.t(lesson.question.$1, lesson.question.$2), style: Type.heading),
+              const SizedBox(height: 2),
+              Text(lesson.name, style: Type.body.copyWith(color: c.muted)),
+            ]),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Icon(done ? Icons.check_circle_rounded : Icons.arrow_forward_rounded,
-                color: done ? c.accent : c.muted, semanticLabel: done ? context.t('Done', 'पूरा') : null),
-          ),
-          ]),
-        ),
+          const SizedBox(width: 10),
+          Icon(done ? Icons.check_rounded : Icons.chevron_right_rounded, color: done ? c.text : c.muted, semanticLabel: done ? context.t('Done', 'पूरा') : null),
+        ]),
       ),
     );
   }

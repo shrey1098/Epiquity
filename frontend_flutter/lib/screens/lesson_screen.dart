@@ -145,16 +145,13 @@ class _Idea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Arrive(child: Text(context.t(lesson.question.$1, lesson.question.$2), style: Type.display)),
+        Poster(context.t(lesson.question.$1, lesson.question.$2)),
         const SizedBox(height: 14),
-        Arrive(order: 1, child: Text(context.t(lesson.idea.$1, lesson.idea.$2), style: Type.body.copyWith(fontSize: 18))),
+        Text(context.t(lesson.idea.$1, lesson.idea.$2), style: Type.body.copyWith(fontSize: 18)),
         const SizedBox(height: 22),
-        Arrive(order: 2, child: LessonToy(lesson.id)),
+        LessonToy(lesson.id),
         const SizedBox(height: 12),
-        Arrive(
-          order: 3,
-          child: Text(context.t(lesson.play.$1, lesson.play.$2), style: Type.body.copyWith(color: context.c.muted)),
-        ),
+        Text(context.t(lesson.play.$1, lesson.play.$2), style: Type.body.copyWith(color: context.c.muted)),
       ]);
 }
 
@@ -237,13 +234,16 @@ class _ReadState extends State<_Read> {
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(22)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${day(d.dates[_index], hindi: context.app.hindi)}  ·  ₹${rupees(d.close[_index])}', style: small),
+          Row(children: [
+            Expanded(child: Text(day(d.dates[_index], hindi: context.app.hindi), style: small)),
+            Text('₹${rupees(d.close[_index])}', style: small),
+          ]),
           const SizedBox(height: 4),
-          Text(
-            '${widget.lesson.name} ${values.first?.toStringAsFixed(digits).replaceFirst('-', '−') ?? '–'}'
-            '  →  ${context.t(statusWords[status]!.$1, statusWords[status]!.$2)}',
-            style: Type.title,
-          ),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(context.t(statusWords[status]!.$1, statusWords[status]!.$2), style: Type.title)),
+            const SizedBox(width: 12),
+            Text('${widget.lesson.name} ${values.first?.toStringAsFixed(digits).replaceFirst('-', '−') ?? '–'}', style: Type.title),
+          ]),
           const SizedBox(height: 4),
           Text(context.t(reason.$1, reason.$2), style: Type.body),
         ]),

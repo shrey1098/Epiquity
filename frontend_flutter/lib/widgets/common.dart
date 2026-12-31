@@ -10,11 +10,15 @@ const gutter = 22.0;
 
 /// Shrinks slightly while pressed, so touches feel answered.
 class Tappable extends StatefulWidget {
-  const Tappable({super.key, required this.onTap, required this.child, this.label});
+  const Tappable({super.key, required this.onTap, required this.child, this.label, this.onTouch});
 
   final VoidCallback? onTap;
   final Widget child;
   final String? label;
+
+  /// For shapes that touch their neighbours, where shrinking would leave a gap. The shape
+  /// shows by itself that it is pressed, pointed at or focused.
+  final ValueChanged<bool>? onTouch;
 
   @override
   State<Tappable> createState() => _TappableState();
@@ -23,6 +27,12 @@ class Tappable extends StatefulWidget {
 class _TappableState extends State<Tappable> {
   bool _pressed = false;
   bool _focused = false;
+  bool _hovered = false;
+
+  void _show(VoidCallback change) {
+    setState(change);
+    widget.onTouch?.call(_pressed || _focused || _hovered);
+  }
 
   void _tap() {
     HapticFeedback.selectionClick();
@@ -41,22 +51,26 @@ class _TappableState extends State<Tappable> {
       child: FocusableActionDetector(
         enabled: enabled,
         mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onShowFocusHighlight: (value) => setState(() => _focused = value),
+        onShowHoverHighlight: (value) => _show(() => _hovered = value),
+        onShowFocusHighlight: (value) => _show(() => _focused = value),
         actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _tap())},
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
-          onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
-          onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+          onTapDown: enabled ? (_) => _show(() => _pressed = true) : null,
+          onTapUp: enabled ? (_) => _show(() => _pressed = false) : null,
+          onTapCancel: enabled ? () => _show(() => _pressed = false) : null,
           onTap: enabled ? _tap : null,
           child: DecoratedBox(
             position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: _focused ? Border.all(color: context.c.accent, width: 2) : null,
-            ),
+            decoration: widget.onTouch != null
+                ? const BoxDecoration()
+                : BoxDecoration(
+                    color: _hovered ? context.c.text.withValues(alpha: 0.07) : null,
+                    borderRadius: BorderRadius.circular(18),
+                    border: _focused ? Border.all(color: context.c.text, width: 2) : null,
+                  ),
             child: AnimatedScale(
-              scale: _pressed && context.moves ? 0.97 : 1,
+              scale: _pressed && widget.onTouch == null && context.moves ? 0.97 : 1,
               duration: const Duration(milliseconds: 120),
               curve: Curves.easeOut,
               child: widget.child,
@@ -93,14 +107,14 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final colour = quiet ? c.text : Palette.ink;
+    final colour = quiet ? c.text : c.ground;
     return Tappable(
       onTap: busy ? null : onTap,
       child: Container(
         constraints: const BoxConstraints(minHeight: 58),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: quiet ? c.raised : c.accent, borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(color: quiet ? c.raised : c.text, borderRadius: BorderRadius.circular(18)),
         child: busy
             ? SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: colour))
             : ButtonText(text, style: Type.heading.copyWith(color: colour)),
@@ -109,17 +123,24 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
+/// A quiet fill that works on the page and on any sky.
+Color onSky(BuildContext context, Color? sky) => sky == null ? context.c.raised : textOn(sky).withValues(alpha: 0.12);
+
 class RoundButton extends StatelessWidget {
-  const RoundButton({super.key, required this.icon, required this.label, required this.onTap, this.filled = false});
+  const RoundButton({super.key, required this.icon, required this.label, required this.onTap, this.filled = false, this.on});
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
   final bool filled;
 
+  /// The colour behind the button, when that is a sky and not the page.
+  final Color? on;
+
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final text = on == null ? c.text : textOn(on!);
     return Tappable(
       label: label,
       onTap: onTap,
@@ -127,8 +148,8 @@ class RoundButton extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         width: 48,
         height: 48,
-        decoration: BoxDecoration(color: filled ? c.accent : c.raised, shape: BoxShape.circle),
-        child: Icon(icon, size: 23, color: filled ? Palette.ink : c.text),
+        decoration: BoxDecoration(color: filled ? text : onSky(context, on), shape: BoxShape.circle),
+        child: Icon(icon, size: 23, color: filled ? (on ?? c.ground) : text),
       ),
     );
   }
@@ -136,7 +157,8 @@ class RoundButton extends StatelessWidget {
 
 /// Switches between English and Hindi. Shows the language you would switch to.
 class LanguageButton extends StatelessWidget {
-  const LanguageButton({super.key});
+  const LanguageButton({super.key, this.on});
+  final Color? on;
 
   @override
   Widget build(BuildContext context) {
@@ -148,8 +170,8 @@ class LanguageButton extends StatelessWidget {
         width: 48,
         height: 48,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: context.c.raised, shape: BoxShape.circle),
-        child: ButtonText(hindi ? 'A' : 'अ', style: Type.heading.copyWith(height: 1.1)),
+        decoration: BoxDecoration(color: onSky(context, on), shape: BoxShape.circle),
+        child: ButtonText(hindi ? 'A' : 'अ', style: Type.heading.copyWith(height: 1.1, color: on == null ? null : textOn(on!))),
       ),
     );
   }
@@ -157,7 +179,7 @@ class LanguageButton extends StatelessWidget {
 
 /// Loads something, with a quiet placeholder, and a way to retry when it fails.
 class Loader<T> extends StatefulWidget {
-  const Loader({super.key, required this.load, required this.builder, this.height = 160, this.onError});
+  const Loader({super.key, required this.load, required this.builder, this.height = 160, this.onError, this.frame});
 
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data) builder;
@@ -165,6 +187,9 @@ class Loader<T> extends StatefulWidget {
 
   /// Return a widget to replace the standard message, or null to keep it.
   final Widget? Function(ApiException error)? onError;
+
+  /// Wraps the placeholder and the message, when [builder] fills the whole screen.
+  final Widget Function(Widget child)? frame;
 
   @override
   State<Loader<T>> createState() => _LoaderState<T>();
@@ -177,12 +202,13 @@ class _LoaderState<T> extends State<Loader<T>> {
   Widget build(BuildContext context) => FutureBuilder<T>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) return LoadingBlock(height: widget.height);
+          final frame = widget.frame ?? (child) => child;
+          if (snapshot.connectionState != ConnectionState.done) return frame(LoadingBlock(height: widget.height));
           if (snapshot.hasData) return widget.builder(context, snapshot.data as T);
           final error = snapshot.error;
           if (error is! ApiException) throw error!;
           return widget.onError?.call(error) ??
-              Problem(error: error, onRetry: () => setState(() => _future = widget.load()));
+              frame(Problem(error: error, onRetry: () => setState(() => _future = widget.load())));
         },
       );
 }
@@ -261,15 +287,18 @@ void showProblem(BuildContext context, ApiException error) {
 
 /// Up or down, as an arrow with a sign, so it never depends on colour alone.
 class Move extends StatelessWidget {
-  const Move(this.text, {super.key, required this.change, this.style});
+  const Move(this.text, {super.key, required this.change, this.style, this.colour});
 
   final String text;
   final num change;
   final TextStyle? style;
 
+  /// For moves on a sky, where green and red would not be readable. The arrow still says it.
+  final Color? colour;
+
   @override
   Widget build(BuildContext context) {
-    final colour = context.c.move(change);
+    final colour = this.colour ?? context.c.move(change);
     final style = (this.style ?? Type.figure).copyWith(color: colour);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(change < 0 ? Icons.south_east_rounded : Icons.north_east_rounded, size: style.fontSize! * 1.05, color: colour),
@@ -279,24 +308,47 @@ class Move extends StatelessWidget {
   }
 }
 
-/// Fades and rises into place once, a little after the one above it.
-class Arrive extends StatelessWidget {
-  const Arrive({super.key, this.order = 0, required this.child});
+/// The largest text on a screen. Grows less than other text when people ask for larger
+/// text, because it is already large.
+class Poster extends StatelessWidget {
+  const Poster(this.text, {super.key, this.size = 56, this.colour});
 
-  final int order;
+  final String text;
+  final double size;
+  final Color? colour;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
+        child: Text(text, style: Type.poster(size, hindi: context.app.hindi).copyWith(color: colour)),
+      );
+}
+
+/// Keeps text at a readable width on wide windows, while colour runs edge to edge.
+class PageColumn extends StatelessWidget {
+  const PageColumn({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    if (!context.moves) return child;
-    final total = 420 + order * 70;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: total),
-      curve: Interval(order * 70 / total, 1, curve: Curves.easeOutCubic),
-      builder: (context, t, child) =>
-          Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 18 * (1 - t)), child: child)),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: gutter), child: child),
+        ),
+      );
+}
+
+/// Clock and battery in the colour that reads on [sky].
+class SkyStatus extends StatelessWidget {
+  const SkyStatus({super.key, required this.sky, required this.child});
+
+  final Color sky;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion(
+        value: textOn(sky) == Colors.white ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: child,
+      );
 }

@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter/core/app_state.dart';
 import 'package:frontend_flutter/core/format.dart';
+import 'package:frontend_flutter/core/ride.dart';
+import 'package:frontend_flutter/core/theme.dart';
 import 'package:frontend_flutter/core/words.dart';
 import 'package:frontend_flutter/main.dart';
-import 'package:frontend_flutter/widgets/position_map.dart';
+import 'package:frontend_flutter/widgets/range.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_server.dart';
@@ -17,6 +19,11 @@ Future<void> settle(WidgetTester tester, [int milliseconds = 2400]) async {
 }
 
 Future<void> tapText(WidgetTester tester, String text) async {
+  // Lists only build what is near the screen
+  for (var i = 0; i < 40 && find.text(text).evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -150), warnIfMissed: false);
+    await settle(tester, 160);
+  }
   await tester.ensureVisible(find.text(text).first);
   await settle(tester, 320);
   await tester.tap(find.text(text).first);
@@ -44,14 +51,17 @@ void main() {
     await font.load();
   });
 
+  // A cached file belongs to the test that loaded it, and never arrives in the next one
+  setUp(rootBundle.clear);
+
   testWidgets('signs in and sends the token in a header, not in the address', (tester) async {
     final server = FakeServer();
     await open(tester, server, signedIn: false);
-    await tapText(tester, 'I have an account');
+    await tapText(tester, 'Sign in');
     await tester.enterText(find.byType(TextField).first, 'a@b.co');
     await tester.enterText(find.byType(TextField).last, 'long-enough');
     await tapText(tester, 'Sign in');
-    expect(find.text('Where your stocks stand'), findsOneWidget);
+    expect(find.byType(MountainRange), findsOneWidget);
     final request = server.requests.last;
     expect(request.headers['Authorization'], 'Bearer secret');
     expect(request.url.toString(), isNot(contains('secret')));
@@ -59,7 +69,7 @@ void main() {
 
   testWidgets('says what is wrong when sign-in fails', (tester) async {
     await open(tester, FakeServer(failing: {'register/login': 401}), signedIn: false);
-    await tapText(tester, 'I have an account');
+    await tapText(tester, 'Sign in');
     await tapText(tester, 'Sign in');
     expect(find.text('Enter your full email address.'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'a@b.co');
@@ -80,7 +90,7 @@ void main() {
     await tapText(tester, 'HDFC Bank');
     expect(server.watched, ['HDFCBANK.NS']);
     expect(state.watching('HDFCBANK.NS'), isTrue);
-    expect(find.byType(WatchlistMap), findsOneWidget);
+    expect(find.text('HDFCBANK'), findsOneWidget);
   });
 
   testWidgets('a stock the server refuses is taken out again', (tester) async {
@@ -97,13 +107,13 @@ void main() {
     await open(tester, server);
     server.failing = {};
     await tapText(tester, 'Try again');
-    expect(find.text('Where your stocks stand'), findsOneWidget);
+    expect(find.byType(MountainRange), findsOneWidget);
   });
 
   testWidgets('goes back to the welcome screen when the token is refused', (tester) async {
     final state = await open(tester, FakeServer(failing: {'watchlist': 401}));
     expect(state.signedIn, isFalse);
-    expect(find.text('Create an account'), findsOneWidget);
+    expect(find.text('Can you hold?'), findsOneWidget);
   });
 
   testWidgets('search finds a stock, and says so when nothing matches', (tester) async {
@@ -121,7 +131,7 @@ void main() {
   testWidgets('a full lesson: idea, chart, three guesses, record', (tester) async {
     final state = await open(tester, FakeServer());
     await tapText(tester, 'Learn');
-    await tapText(tester, 'How far has it been stretched?');
+    await tapText(tester, 'Learn RSI');
     await tapText(tester, 'See it on TCS');
     expect(find.text('RSI on TCS'), findsOneWidget);
     await tapText(tester, 'Now test it');
@@ -147,7 +157,8 @@ void main() {
   ]) {
     testWidgets('fits $name', (tester) async {
       await open(tester, FakeServer(), size: size, textScale: scale, hindi: hindi);
-      await tapText(tester, 'Company TCS.NS');
+      await tapText(tester, 'TCS');
+      await tapText(tester, hindi ? 'सभी 1 संकेतक देखें' : 'See all 1 indicators');
       for (var i = 0; i < 12; i++) {
         await tester.drag(find.byType(Scrollable).last, const Offset(0, -300), warnIfMissed: false);
         await settle(tester, 240);
@@ -159,7 +170,7 @@ void main() {
     testWidgets('lessons fit $name', (tester) async {
       await open(tester, FakeServer(), size: size, textScale: scale, hindi: hindi);
       await tapText(tester, hindi ? 'सीखें' : 'Learn');
-      await tapText(tester, 'RSI');
+      await tapText(tester, hindi ? 'RSI सीखें' : 'Learn RSI');
       for (final next in hindi
           ? ['TCS पर देखें', 'अब इसे परखें', 'पूरा रिकॉर्ड देखें', 'अगला पाठ']
           : ['See it on TCS', 'Now test it', 'See the full record', 'Next lesson']) {
@@ -168,6 +179,66 @@ void main() {
       expect(find.text(hindi ? 'क्या रफ़्तार बढ़ रही है?' : 'Is the move gaining speed?'), findsWidgets);
     });
   }
+
+  for (final (name, size, scale, hindi) in [
+    ('a small phone', const Size(320, 568), 1.0, false),
+    ('large text in Hindi', const Size(360, 740), 1.6, true),
+  ]) {
+    testWidgets('the ride works on $name', (tester) async {
+      await open(tester, FakeServer(), signedIn: false, size: size, textScale: scale, hindi: hindi);
+      final hint = find.text(hindi ? 'दबाएँ और थामे रखें' : 'Press and hold');
+
+      // A quick touch is not a sale
+      await tester.tap(hint);
+      await settle(tester, 320);
+      expect(find.text(hindi ? 'अँगूठा दबाए रखें' : 'Keep your thumb down'), findsOneWidget);
+
+      final thumb = await tester.startGesture(size.center(Offset.zero));
+      await settle(tester, 4000);
+      expect(find.text(hindi ? 'बेचने के लिए छोड़ें' : 'Let go to sell'), findsOneWidget);
+      await thumb.up();
+      await settle(tester, 1000);
+      expect(find.textContaining(hindi ? 'आपके बिना' : 'Without you'), findsOneWidget);
+      await settle(tester, 14000);
+      await tapText(tester, hindi ? 'इसे फिर से थामें' : 'Hold it again');
+      expect(hint, findsOneWidget);
+    });
+  }
+
+  testWidgets('holding to the end says what you sat through', (tester) async {
+    await open(tester, FakeServer(), signedIn: false);
+    await tester.startGesture(const Offset(200, 500));
+    await settle(tester, 26000);
+    expect(find.textContaining('You held. ₹10,000 became ₹'), findsOneWidget);
+    expect(find.textContaining('had to sit through a fall of 38%'), findsOneWidget);
+    expect(find.text('You sold'), findsNothing);
+  });
+
+  testWidgets('a stock with too little history cannot be ridden', (tester) async {
+    await open(tester, FakeServer());
+    await tapText(tester, 'TCS');
+    await tapText(tester, 'Could you have held it?');
+    expect(find.textContaining('TCS is too new'), findsOneWidget);
+  });
+
+  test('a ride knows its value, its worst fall and its lowest day', () {
+    final ride = Ride([for (final (i, price) in [100.0, 120.0, 60.0, 90.0, 150.0].indexed) (DateTime(2026, 1, 1 + i), price)]);
+    expect(ride.value(1), 12000);
+    expect(ride.worstFall, 0.5);
+    expect(ride.lowest, 2);
+    expect(ride.heldToTheEnd, isTrue);
+    ride.soldAt = 1;
+    expect((ride.sold, ride.end, ride.daysToLowest), (12000, 15000, 1));
+  });
+
+  test('text is readable on every colour a price can have', () {
+    for (final price in ['Oversold', 'Normal', 'Overbought', null]) {
+      for (var i = 0; i <= 100; i++) {
+        final sky = skyFor(price, i / 100);
+        expect(contrast(sky, textOn(sky)), greaterThan(4.5), reason: '$price at $i');
+      }
+    }
+  });
 
   test('every pair of readings has a verdict', () {
     for (final trend in ['Up', 'Sideways', 'Down']) {

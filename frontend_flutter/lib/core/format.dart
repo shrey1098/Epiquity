@@ -33,3 +33,8 @@ bool marketOpen(DateTime now) {
   final minutes = ist.hour * 60 + ist.minute;
   return ist.weekday <= DateTime.friday && minutes >= 9 * 60 + 15 && minutes < 15 * 60 + 30;
 }
+
+String whole(num value) => _whole.format(value);
+
+String monthOf(DateTime date, {required bool hindi}) =>
+    hindi ? '${_hindiMonths[date.month - 1]} ${date.year}' : DateFormat('MMMM yyyy').format(date);

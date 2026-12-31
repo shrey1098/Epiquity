@@ -7,11 +7,13 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../config.dart';
 import '../core/api.dart';
 import '../core/app_state.dart';
+import '../core/ride.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
-import '../widgets/toys.dart';
+import '../widgets/hold_ride.dart';
+import 'hold_screen.dart';
 
-/// The first screen. You can play with an indicator before making an account.
+/// The first screen: your thumb is your money, before anyone asks for your name.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -20,18 +22,12 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
-  bool _google = false;
+  List<Day>? _days;
 
   @override
   void initState() {
     super.initState();
-    // The Google page needs a web view, which the web build does not have
-    if (!kIsWeb) {
-      context.appNow.api.googleEnabled().then(
-            (enabled) => mounted ? setState(() => _google = enabled) : null,
-            onError: (_) => null,
-          );
-    }
+    niftyDays().then((days) => mounted ? setState(() => _days = days) : null);
   }
 
   void _open(bool newAccount) =>
@@ -39,49 +35,30 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
+    final days = _days;
+    if (days == null) return const Scaffold(backgroundColor: HoldRide.waiting);
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: ListView(padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 24), children: [
-              Row(children: [
-                Expanded(child: Text('Epiquity', style: Type.title.copyWith(color: c.text))),
-                const LanguageButton(),
-              ]),
-              const SizedBox(height: 26),
-              Arrive(
-                child: Text(
-                  context.t('See what a stock is doing. Learn how you can tell.', 'देखें कि शेयर क्या कर रहा है। सीखें कि यह कैसे पता चलता है।'),
-                  style: Type.display.copyWith(fontSize: 42, height: 1.06),
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Arrive(order: 1, child: LessonToy('rsi')),
-              const SizedBox(height: 10),
-              Arrive(
-                order: 2,
-                child: Text(
-                  context.t('Pull the ball and let go. That is your first lesson.', 'गेंद को खींचें और छोड़ दें। यही आपका पहला पाठ है।'),
-                  style: Type.body.copyWith(color: c.muted),
-                ),
-              ),
-              const SizedBox(height: 26),
-              PrimaryButton(context.t('Create an account', 'खाता बनाएँ'), onTap: () => _open(true)),
-              const SizedBox(height: 10),
-              PrimaryButton(context.t('I have an account', 'मेरा खाता है'), quiet: true, onTap: () => _open(false)),
-              if (_google) ...[
-                const SizedBox(height: 10),
-                PrimaryButton(
-                  context.t('Continue with Google', 'Google से जारी रखें'),
-                  quiet: true,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GoogleScreen())),
-                ),
-              ],
-            ]),
-          ),
-        ),
+      body: HoldRide(
+        days: days,
+        title: context.t('Can you hold?', 'क्या आप थाम सकते हैं?'),
+        intro: context.t('You put in ₹10,000. These are real prices. Keep your thumb down to stay in. Let go to sell.',
+            'आपने ₹10,000 लगाए। ये असली दाम हैं। बने रहने के लिए अँगूठा दबाए रखें। बेचने के लिए छोड़ दें।'),
+        name: context.t('This was the NIFTY 50, India’s 50 largest companies', 'यह NIFTY 50 था, भारत की 50 सबसे बड़ी कंपनियाँ'),
+        top: (sky) => Row(children: [
+          Expanded(child: Text('Epiquity', style: Type.title.copyWith(color: textOn(sky)))),
+          LanguageButton(on: sky),
+        ]),
+        below: Row(children: [
+          Expanded(child: PrimaryButton(context.t('Sign in', 'साइन इन करें'), quiet: true, onTap: () => _open(false))),
+          const SizedBox(width: 10),
+          Expanded(child: PrimaryButton(context.t('Create account', 'खाता बनाएँ'), quiet: true, onTap: () => _open(true))),
+        ]),
+        actions: [
+          PrimaryButton(context.t('Create account', 'खाता बनाएँ'), onTap: () => _open(true)),
+          const SizedBox(height: 10),
+          PrimaryButton(context.t('Sign in', 'साइन इन करें'), quiet: true, onTap: () => _open(false)),
+          const SizedBox(height: 10),
+        ],
       ),
     );
   }
@@ -97,8 +74,20 @@ class EmailScreen extends StatefulWidget {
 
 class _EmailScreenState extends State<EmailScreen> {
   final _name = TextEditingController(), _email = TextEditingController(), _password = TextEditingController();
-  bool _busy = false, _hidden = true;
+  bool _busy = false, _hidden = true, _google = false;
   String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    // The Google page needs a web view, which the web build does not have
+    if (!kIsWeb) {
+      context.appNow.api.googleEnabled().then(
+            (enabled) => mounted ? setState(() => _google = enabled) : null,
+            onError: (_) => null,
+          );
+    }
+  }
 
   @override
   void dispose() {
@@ -160,10 +149,7 @@ class _EmailScreenState extends State<EmailScreen> {
                     ),
                   ),
                   const SizedBox(height: 26),
-                  Text(
-                    widget.newAccount ? context.t('Create an account', 'खाता बनाएँ') : context.t('Welcome back', 'फिर से स्वागत है'),
-                    style: Type.display,
-                  ),
+                  Poster(widget.newAccount ? context.t('Create your account', 'अपना खाता बनाएँ') : context.t('Sign in to Epiquity', 'Epiquity में साइन इन करें')),
                   const SizedBox(height: 24),
                   if (widget.newAccount) _field(_name, context.t('Your name', 'आपका नाम'), hints: const [AutofillHints.name]),
                   _field(_email, context.t('Email', 'ईमेल'), type: TextInputType.emailAddress, hints: const [AutofillHints.email]),
@@ -191,6 +177,14 @@ class _EmailScreenState extends State<EmailScreen> {
                     busy: _busy,
                     onTap: _submit,
                   ),
+                  if (_google) ...[
+                    const SizedBox(height: 10),
+                    PrimaryButton(
+                      context.t('Continue with Google', 'Google से जारी रखें'),
+                      quiet: true,
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GoogleScreen())),
+                    ),
+                  ],
                 ]),
               ),
             ),
@@ -230,7 +224,7 @@ InputDecoration fieldLook(BuildContext context, String label) => InputDecoration
       fillColor: context.c.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: context.c.line)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: context.c.accent, width: 2)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: context.c.text, width: 2)),
     );
 
 /// Google sign-in on the backend's own page. The last page is the JSON with the token.

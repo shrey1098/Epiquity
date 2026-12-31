@@ -76,3 +76,15 @@ const verdicts = {
     ),
   ),
 };
+
+/// The same two readings in a few words, for lists.
+const trendWords = {
+  'Up': ('Rising', 'चढ़ रहा है'),
+  'Sideways': ('Flat', 'ठहरा हुआ है'),
+  'Down': ('Falling', 'गिर रहा है'),
+};
+const priceWords = {
+  'Oversold': ('fell fast lately', 'हाल में तेज़ी से गिरा'),
+  'Normal': ('steady lately', 'हाल में स्थिर'),
+  'Overbought': ('rose fast lately', 'हाल में तेज़ी से चढ़ा'),
+};
