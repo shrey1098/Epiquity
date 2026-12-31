@@ -143,7 +143,7 @@ class _Marks extends StatelessWidget {
         for (var dash = size.width * 0.52; dash < size.width; dash += 11) {
           canvas.drawLine(Offset(dash, hope), Offset(dash + 6, hope), _stroke(c.text, 2));
         }
-        _word(canvas, context.t('Expected: 80', 'उम्मीद: 80'), Offset(size.width - 16, hope - 16), c.text, side: 1);
+        _word(canvas, context.t('Expected: 80', 'उम्मीद: 80'), Offset(size.width - 16, hope + (at < hope ? 18 : -16)), c.text, side: 1);
         canvas.drawCircle(Offset(x, at), 21, Paint()..color = c.accent);
       },
     );
@@ -234,7 +234,7 @@ class _Leak extends StatelessWidget {
         return (
           context.t('Trades in a year', 'साल में सौदे'),
           '$times',
-          context.t('₹${whole(leftAfter(10000, times))} left of ₹10,000.', '₹10,000 में से ₹${whole(leftAfter(10000, times))} बचे।'),
+          context.t('₹${whole(leftAfter(10000, times))} is left.', '₹${whole(leftAfter(10000, times))} बचे।'),
         );
       },
       draw: (canvas, size, value) {
