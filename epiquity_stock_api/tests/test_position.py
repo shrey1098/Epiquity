@@ -3,7 +3,7 @@ import pytest
 
 from position import position, trail
 from test_technicals import candles, random_walk
-from util_technicals import MIN_CANDLES, NO_SIGNAL, PRICE, TREND, analyse
+from util_technicals import MIN_CANDLES, NO_READING, PRICE, TREND, analyse
 
 
 def votes(trend, price):
@@ -12,10 +12,10 @@ def votes(trend, price):
 
 
 @pytest.mark.parametrize("trend, price, labels, scores", [
-    ("Buy", "Sell", ("Up", "Overbought"), (1, 1)),
-    ("Sell", "Strong Buy", ("Down", "Oversold"), (-1, -1)),
-    ("Hold", "Hold", ("Sideways", "Normal"), (0, 0)),
-    (NO_SIGNAL, NO_SIGNAL, (None, None), (None, None)),
+    ("Up", "High", ("Up", "Overbought"), (1, 1)),
+    ("Down", "Very low", ("Down", "Oversold"), (-1, -1)),
+    ("Flat", "Middle", ("Sideways", "Normal"), (0, 0)),
+    (NO_READING, NO_READING, (None, None), (None, None)),
 ])
 def test_two_separate_readings(trend, price, labels, scores):
     result = position(votes(trend, price))

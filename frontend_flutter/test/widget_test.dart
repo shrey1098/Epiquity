@@ -133,6 +133,15 @@ void main() {
     expect(find.text('ITC Limited'), findsOneWidget);
   });
 
+  test('no reading or verdict tells you what to do, or what comes next', () {
+    final advice = RegExp(r'\b(buy|sell|hold|bullish|bearish|will|should)\b|ख़रीदें|बेचें|रुकें', caseSensitive: false);
+    final words = [
+      for (final (en, hi) in [...statusWords.values, ...trendWords.values, ...priceWords.values]) ...[en, hi],
+      for (final ((a, b), (d, e)) in verdicts.values) ...[a, b, d, e],
+    ];
+    expect(words.where(advice.hasMatch), isEmpty);
+  });
+
   testWidgets('a full lesson: idea, chart, three guesses, record', (tester) async {
     final state = await open(tester, FakeServer(), knowsBasics: true);
     await tapText(tester, 'Learn');

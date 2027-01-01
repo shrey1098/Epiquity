@@ -301,8 +301,8 @@ const signals = [
       'नीचे की लाइन बताती है कि दाम कमरे में कहाँ है: 0 फ़र्श है और 100 छत।'
     ),
     fooled: (
-      'Some traders sell at the ceiling, expecting a fall. Others buy there, hoping for a breakout. Epiquity reads it the first way, and both are often wrong.',
-      'कुछ लोग छत पर बेचते हैं, गिरावट की उम्मीद में। कुछ वहीं ख़रीदते हैं, ब्रेकआउट की उम्मीद में। Epiquity पहले तरीके से पढ़ता है, और दोनों अक्सर ग़लत होते हैं।'
+      'Some traders sell at the ceiling, expecting a fall. Others buy there, hoping for a breakout. Here we test the first idea. Both are often wrong.',
+      'कुछ लोग छत पर बेचते हैं, गिरावट की उम्मीद में। कुछ वहीं ख़रीदते हैं, ब्रेकआउट की उम्मीद में। यहाँ हम पहली सोच को परखते हैं। दोनों अक्सर ग़लत होती हैं।'
     ),
   ),
   SignalLesson(

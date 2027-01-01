@@ -22,8 +22,8 @@ class FakeServer {
       {'price': value, 'change': change, 'change_percent': change / value * 100};
 
   static Map<String, dynamic> position({List<List<double>> trail = const []}) => {
-        'trend': {'label': 'Up', 'score': 0.5, 'buy': 6, 'sell': 1, 'total': 9},
-        'price': {'label': 'Oversold', 'score': -0.6, 'buy': 4, 'sell': 0, 'total': 6},
+        'trend': {'label': 'Up', 'score': 0.5, 'up': 6, 'down': 1, 'total': 9},
+        'price': {'label': 'Oversold', 'score': -0.6, 'up': 0, 'down': 4, 'total': 6},
         'trail': trail,
       };
 
@@ -42,15 +42,15 @@ class FakeServer {
       'lines': {
         'RSI': [for (var i = 0; i < 200; i++) i < 14 ? null : 50 + 30 * math.sin(i / 9)]
       },
-      'status': [for (var i = 0; i < 200; i++) i % 40 < 8 ? 'Buy' : 'Hold'],
+      'status': [for (var i = 0; i < 200; i++) i % 40 < 8 ? 'Low' : 'Middle'],
       'reasons': {
-        'Buy': {'en': 'It fell fast.', 'hi': 'तेज़ी से गिरा।'},
-        'Hold': {'en': 'In between.', 'hi': 'बीच में।'},
+        'Low': {'en': 'It fell fast.', 'hi': 'तेज़ी से गिरा।'},
+        'Middle': {'en': 'In between.', 'hi': 'बीच में।'},
       },
       'events': [
-        {'index': 80, 'signal': 'Buy', 'change': 4.2},
-        {'index': 120, 'signal': 'Buy', 'change': 1.5},
-        {'index': 160, 'signal': 'Buy', 'change': 2.5},
+        {'index': 80, 'status': 'Low', 'change': 4.2},
+        {'index': 120, 'status': 'Low', 'change': 1.5},
+        {'index': 160, 'status': 'Low', 'change': 2.5},
       ],
       'outcomeCandles': 10,
     };
@@ -100,9 +100,9 @@ class FakeServer {
             'today': {'low': 2444.9, 'high': 2496.0},
             'year': {'low': 1976.8, 'high': 3350.0},
             'technical': {
-              'MACD': _indicator('Buy'),
-              'Relative Strength Index': _indicator('Strong Buy'),
-              'Average True Range': _indicator('Hold'),
+              'MACD': _indicator('Up'),
+              'Relative Strength Index': _indicator('Very low'),
+              'Average True Range': _indicator('No reading'),
             },
             'position': position(trail: [
               [0.6, 0.8],

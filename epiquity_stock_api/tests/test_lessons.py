@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from lessons import LESSONS, OUTCOME_CANDLES, WEEKLY, lesson_data
+from lessons import CLEAR, LESSONS, OUTCOME_CANDLES, WEEKLY, lesson_data
 from test_technicals import random_walk
 from util_stocks import StockDataError
 from util_technicals import MIN_CANDLES, analyse, weekly
@@ -23,7 +23,7 @@ def test_lesson_agrees_with_the_stock_screen(indicator):
 
 
 @pytest.mark.parametrize("indicator", LESSONS)
-def test_events_are_new_signals_with_the_real_outcome(indicator):
+def test_events_are_new_readings_with_the_real_outcome(indicator):
     df = random_walk(days=1500)
     data = lesson_data(df, indicator)
     if indicator in WEEKLY:
@@ -31,7 +31,7 @@ def test_events_are_new_signals_with_the_real_outcome(indicator):
     assert data["events"]
     for event in data["events"]:
         i = event["index"]
-        assert event["signal"] in data["status"][i] and event["signal"] not in data["status"][i - 1]
+        assert event["status"] == CLEAR.get(data["status"][i]) != CLEAR.get(data["status"][i - 1])
         assert event["change"] == pytest.approx((df["Close"].iloc[i + OUTCOME_CANDLES] / df["Close"].iloc[i] - 1) * 100, abs=0.01)
 
 

@@ -6,10 +6,10 @@ import math
 import ta
 
 from util_stocks import StockDataError, get_history
-from util_technicals import (HOLD, MIN_CANDLES, NO_SIGNAL, donchian_position, donchian_signal, macd_signal,
+from util_technicals import (DOWN, HIGH, LOW, MIN_CANDLES, UP, VERY_HIGH, VERY_LOW, donchian_position, donchian_signal, macd_signal,
                              money_flow_signal, rsi_signal, stochastic_signal, weekly)
 
-# How many candles after a signal we check what the price did
+# How many candles after an event we check what the price did
 OUTCOME_CANDLES = 10
 
 
@@ -38,8 +38,8 @@ LESSONS = {"rsi": rsi, "macd": macd, "stochastic": stochastic, "donchian": donch
 WEEKLY = {"macd", "cmf"}
 
 
-def direction(status):
-    return "Buy" if "Buy" in status else "Sell" if "Sell" in status else HOLD
+# Very low counts as low and very high as high. Anything else is not clear enough to be an event.
+CLEAR = {UP: UP, DOWN: DOWN, LOW: LOW, VERY_LOW: LOW, HIGH: HIGH, VERY_HIGH: HIGH}
 
 
 def lesson_data(df, indicator):
@@ -52,12 +52,12 @@ def lesson_data(df, indicator):
     statuses = [s["status"] for s in signals]
     close = df["Close"].tolist()
 
-    # An event is the first day of a new Buy or Sell signal
+    # An event is the first candle of a new clear reading
     events = []
     for i in range(MIN_CANDLES, len(df) - OUTCOME_CANDLES):
-        now = direction(statuses[i])
-        if now != HOLD and statuses[i] != NO_SIGNAL and now != direction(statuses[i - 1]):
-            events.append({"index": i, "signal": now, "change": round((close[i + OUTCOME_CANDLES] / close[i] - 1) * 100, 2)})
+        now = CLEAR.get(statuses[i])
+        if now and now != CLEAR.get(statuses[i - 1]):
+            events.append({"index": i, "status": now, "change": round((close[i + OUTCOME_CANDLES] / close[i] - 1) * 100, 2)})
 
     return {
         "candle": "week" if indicator in WEEKLY else "day",

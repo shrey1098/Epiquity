@@ -1,14 +1,22 @@
 /// Words the server sends as codes, in English and Hindi.
 library;
 
+/// What an indicator reads. It says what the price has done, never what to do.
 const statusWords = {
-  'Strong Buy': ('Strong buy', 'ज़ोरदार ख़रीद'),
-  'Buy': ('Buy', 'ख़रीद'),
-  'Hold': ('Hold', 'रुकें'),
-  'Sell': ('Sell', 'बिक्री'),
-  'Strong Sell': ('Strong sell', 'ज़ोरदार बिक्री'),
-  'No signal': ('No signal', 'कोई संकेत नहीं'),
+  'Up': ('Up', 'ऊपर'),
+  'Flat': ('Flat', 'स्थिर'),
+  'Down': ('Down', 'नीचे'),
+  'Very low': ('Very low', 'बहुत कम'),
+  'Low': ('Low', 'कम'),
+  'Middle': ('Middle', 'बीच में'),
+  'High': ('High', 'ज़्यादा'),
+  'Very high': ('Very high', 'बहुत ज़्यादा'),
+  'No reading': ('No reading', 'कोई मान नहीं'),
 };
+
+/// Readings after which people usually expect a rise, and a fall. The lessons test that belief.
+const riseExpected = {'Up', 'Low', 'Very low'};
+const fallExpected = {'Down', 'High', 'Very high'};
 
 /// Keyed by trend, then price. A short verdict, then what it usually means.
 const verdicts = {
@@ -57,8 +65,8 @@ const verdicts = {
   ('Down', 'Oversold'): (
     ('Falling for months, and fell fast lately.', 'महीनों से गिर रहा है, और हाल में तेज़ी से गिरा।'),
     (
-      'It may bounce, but cheap can get cheaper. Find out why it is falling first.',
-      'यह उछल सकता है, पर सस्ता और सस्ता हो सकता है। पहले पता करें कि यह गिर क्यों रहा है।'
+      'Cheap can get cheaper. Find out why it is falling first.',
+      'सस्ता और सस्ता हो सकता है। पहले पता करें कि यह गिर क्यों रहा है।'
     ),
   ),
   ('Down', 'Normal'): (

@@ -1,8 +1,8 @@
 # Epiquity
 
 Research NSE stocks and learn the analysis as you go, in English and Hindi. Every
-indicator comes with a Buy / Hold / Sell signal and the reason for it. Five of them have
-a lesson worked through on the stock you are looking at.
+indicator says what the price has done (up or down, low or high) and why. None says what
+to do. Five of them have a lesson worked through on the stock you are looking at.
 
 The app opens with "Can you hold?": keep your thumb down to stay invested through real
 prices, let go to sell. It uses NIFTY 50 closing prices saved in
@@ -79,4 +79,4 @@ cd frontend_flutter && flutter test
 ```
 
 `python backtest.py` in `epiquity_stock_api` checks both readings against past prices. Run
-it after changing any signal.
+it after changing any reading.

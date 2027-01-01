@@ -327,9 +327,9 @@ class _Standing extends StatelessWidget {
             title: context.t('Trend, over months', 'रुझान, महीनों का'),
             reading: position.trend,
             parts: (
-              context.t('say up', 'ऊपर'),
-              context.t('unsure', 'पक्का नहीं'),
-              context.t('say down', 'नीचे'),
+              context.t('up', 'ऊपर'),
+              context.t('flat', 'स्थिर'),
+              context.t('down', 'नीचे'),
             ),
             colours: (c.up, c.down),
             names: _trendNames,
@@ -341,11 +341,11 @@ class _Standing extends StatelessWidget {
             title: context.t('Price, over days', 'दाम, कुछ दिनों का'),
             reading: position.price,
             parts: (
-              context.t('say it fell too fast', 'कहते हैं तेज़ी से गिरा'),
-              context.t('say normal', 'सामान्य'),
-              context.t('say it rose too fast', 'कहते हैं तेज़ी से चढ़ा'),
+              context.t('high', 'ज़्यादा'),
+              context.t('middle', 'बीच में'),
+              context.t('low', 'कम'),
             ),
-            colours: (c.cold, c.hot),
+            colours: (c.hot, c.cold),
             names: _priceNames,
             technicals: technicals,
             stock: stock,
@@ -428,7 +428,7 @@ class _Group extends StatefulWidget {
   final String title;
   final Reading reading;
 
-  /// Words for the Buy votes, the undecided and the Sell votes.
+  /// Words for up or high, for neither, and for down or low.
   final (String, String, String) parts;
   final (Color, Color) colours;
   final List<String> names;
@@ -448,9 +448,9 @@ class _GroupState extends State<_Group> {
     final _Group(:reading, :parts, :colours, :technicals) = widget;
     final names = [for (final name in widget.names) if (technicals[name] != null) name];
     final votes = [
-      (reading.buy, parts.$1, colours.$1),
-      (reading.total - reading.buy - reading.sell, parts.$2, c.line),
-      (reading.sell, parts.$3, colours.$2),
+      (reading.up, parts.$1, colours.$1),
+      (reading.total - reading.up - reading.down, parts.$2, c.line),
+      (reading.down, parts.$3, colours.$2),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(widget.title, style: Type.title),
@@ -523,9 +523,9 @@ class _IndicatorRowState extends State<_IndicatorRow> {
     final status = widget.indicator['status'] as String;
     final value = widget.indicator['value'] as num?;
     final lesson = lessonFor(widget.name);
-    final icon = status.contains('Buy')
+    final icon = const {'Up', 'High', 'Very high'}.contains(status)
         ? Icons.north_east_rounded
-        : status.contains('Sell')
+        : const {'Down', 'Low', 'Very low'}.contains(status)
             ? Icons.south_east_rounded
             : Icons.remove_rounded;
 

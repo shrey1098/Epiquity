@@ -1,3 +1,4 @@
+import inspect
 import json
 
 import numpy as np
@@ -23,20 +24,20 @@ def random_walk(seed=1, days=900):
 
 @pytest.mark.parametrize("module, function, call, cases", [
     ("momentum", "rsi", lambda: t.relativeStrengthIndex(None, 14), {
-        10: "Strong Buy", 15: "Strong Buy", 25: "Buy", 30: "Buy", 50: "Hold",
-        70: "Sell", 72: "Sell", 84: "Sell", 84.95: "Sell", 86: "Strong Sell"}),
+        10: "Very low", 15: "Very low", 25: "Low", 30: "Low", 50: "Middle",
+        70: "High", 72: "High", 84: "High", 84.95: "High", 86: "Very high"}),
     ("momentum", "williams_r", lambda: t.williamsR(None, None, None), {
-        -100: "Buy", -85: "Buy", -50: "Hold", -10: "Sell", 0: "Sell"}),
+        -100: "Low", -85: "Low", -50: "Middle", -10: "High", 0: "High"}),
     ("momentum", "tsi", lambda: t.trueStrengthIndex(None), {
-        -60: "Sell", -10: "Sell", 0: "Hold", 10: "Buy", 30: "Buy"}),
+        -60: "Down", -10: "Down", 0: "Flat", 10: "Up", 30: "Up"}),
     ("momentum", "ultimate_oscillator", lambda: t.ultimateOscillator(None, None, None), {
-        5: "Buy", 10.05: "Buy", 30: "Buy", 50: "Hold", 70: "Sell", 95: "Sell"}),
-    ("momentum", "stoch", lambda: t.stochasticOscillator(None, None, None), {10: "Buy", 50: "Hold", 90: "Sell"}),
-    ("momentum", "roc", lambda: t.rateOfChange(None), {-5: "Sell", 0: "Hold", 5: "Buy", 120: "Sell"}),
+        5: "Low", 10.05: "Low", 30: "Low", 50: "Middle", 70: "High", 95: "High"}),
+    ("momentum", "stoch", lambda: t.stochasticOscillator(None, None, None), {10: "Low", 50: "Middle", 90: "High"}),
+    ("momentum", "roc", lambda: t.rateOfChange(None), {-5: "Down", 0: "Flat", 5: "Up", 120: "Up"}),
     ("trend", "cci", lambda: t.commodityChannelIndex(None, None, None), {
-        -150: "Buy", -50.05: "Hold", 50.05: "Hold", 150: "Sell"}),
+        -150: "Low", -50.05: "Middle", 50.05: "Middle", 150: "High"}),
     ("volume", "chaikin_money_flow", lambda: t.chaikinMoneyFlow(None, None, None, None), {
-        -0.2: "Sell", 0: "Hold", 0.2: "Buy"}),
+        -0.2: "Down", 0: "Flat", 0.2: "Up"}),
 ])
 def test_thresholds(monkeypatch, module, function, call, cases):
     for value, expected in cases.items():
@@ -44,7 +45,7 @@ def test_thresholds(monkeypatch, module, function, call, cases):
         assert call()["status"] == expected, value
 
 
-def test_signals_do_not_depend_on_share_price():
+def test_readings_do_not_depend_on_share_price():
     cheap = random_walk()
     dear = cheap.copy()
     dear[["Open", "High", "Low", "Close"]] *= 100
@@ -55,13 +56,19 @@ def test_direction_of_trend_indicators():
     curve = 0.0002 * np.arange(900) ** 2
     rising, falling = t.analyse(candles(200 + curve)), t.analyse(candles(200 - curve))
     for name in t.TREND.keys() - {"Accumulation Distribution", "Chaikin Money Flow"}:
-        assert (rising[name]["status"], falling[name]["status"]) == ("Buy", "Sell"), name
+        assert (rising[name]["status"], falling[name]["status"]) == ("Up", "Down"), name
 
 
 def test_ease_of_movement_uses_volume():
     df = random_walk()
     args = df["High"], df["Low"]
     assert t.easeOfMovement(*args, df["Volume"])["value"] != t.easeOfMovement(*args, df["Volume"] * 2)["value"]
+
+
+def test_no_reading_says_what_to_do_or_what_comes_next():
+    source = inspect.getsource(t).split('"""', 2)[2].lower()
+    for word in ("buy\"", "sell\"", "hold\"", "may ", "will ", "should", "likely", "bullish", "bearish", "सकता", "सकती"):
+        assert word not in source, word
 
 
 def test_shape_the_app_relies_on():
@@ -71,9 +78,9 @@ def test_shape_the_app_relies_on():
 
 
 @pytest.mark.parametrize("days", [0, 1, 30, 59])
-def test_new_listing_gives_no_signal_and_valid_json(days):
+def test_new_listing_gives_no_reading_and_valid_json(days):
     results = t.analyse(random_walk(days=days))
-    assert {r["status"] for r in results.values()} == {"No signal"} and len(results) == 16
+    assert {r["status"] for r in results.values()} == {"No reading"} and len(results) == 16
     json.dumps(results, allow_nan=False)
 
 
@@ -86,14 +93,14 @@ def test_trend_is_weekly_and_price_is_daily():
     # A long climb with a sharp dip in the last two weeks
     close = np.concatenate([100 + (np.arange(890) / 50) ** 2, np.linspace(414, 395, 10)])
     results = t.analyse(candles(close))
-    assert results["True Strength Index"]["status"] == "Buy"
-    assert "Buy" in results["Relative Strength Index"]["status"]  # oversold
+    assert results["True Strength Index"]["status"] == "Up"
+    assert results["Relative Strength Index"]["status"] in ("Low", "Very low")
 
 
 def test_new_listing_gets_price_before_trend():
     results = t.analyse(random_walk(days=100))
     assert results["Relative Strength Index"]["value"] is not None
-    assert results["MACD"]["status"] == "No signal"
+    assert results["MACD"]["status"] == "No reading"
 
 
 def test_the_current_week_is_dated_by_its_last_day():

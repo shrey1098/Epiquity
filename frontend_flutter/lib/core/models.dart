@@ -1,3 +1,5 @@
+import 'words.dart';
+
 typedef Json = Map<String, dynamic>;
 
 class Price {
@@ -14,14 +16,16 @@ class Reading {
   Reading(Json j)
       : label = j['label'],
         score = (j['score'] as num?)?.toDouble(),
-        buy = j['buy'],
-        sell = j['sell'],
+        up = j['up'],
+        down = j['down'],
         total = j['total'];
 
   /// Up, Sideways or Down for the trend; Oversold, Normal or Overbought for the price.
   final String? label;
   final double? score;
-  final int buy, sell, total;
+
+  /// How many read up or high, how many down or low, and how many there are.
+  final int up, down, total;
 }
 
 class Position {
@@ -88,7 +92,7 @@ class LessonData {
         },
         status = List<String>.from(j['status']),
         reasons = (j['reasons'] as Json).map((k, v) => MapEntry(k, (v['en'], v['hi']))),
-        events = [for (final e in j['events']) SignalEvent(e['index'], e['signal'], (e['change'] as num).toDouble())],
+        events = [for (final e in j['events']) SignalEvent(e['index'], e['status'], (e['change'] as num).toDouble())],
         outcomeCandles = j['outcomeCandles'];
 
   final bool weekly;
@@ -101,16 +105,18 @@ class LessonData {
   final int outcomeCandles;
 }
 
-/// The first day of a new signal, and how far the price had moved some candles later.
+/// The first day of a new reading, and how far the price had moved some candles later.
 class SignalEvent {
-  const SignalEvent(this.index, this.signal, this.change);
+  const SignalEvent(this.index, this.status, this.change);
 
   final int index;
-  final String signal;
+  final String status;
   final double change;
 
   bool get rose => change > 0;
-  bool get right => signal == 'Buy' ? change > 0 : change < 0;
+  
+  /// Whether the price went the way people usually expect after this reading.
+  bool get right => riseExpected.contains(status) ? change > 0 : change < 0;
 }
 
 /// What one share earned in the company's last full year, in rupees.

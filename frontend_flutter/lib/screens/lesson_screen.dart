@@ -203,9 +203,9 @@ class _TwoPanels extends CustomPainter {
     final low = prices.reduce(math.min), high = prices.reduce(math.max);
 
     // Days with a signal are shaded across both panels, so the eye links them
-    Color? shade(int i) => data.status[i].contains('Buy')
+    Color? shade(int i) => riseExpected.contains(data.status[i])
         ? c.coldSoft
-        : data.status[i].contains('Sell')
+        : fallExpected.contains(data.status[i])
             ? c.hotSoft
             : null;
     final half = size.width / count / 2;
@@ -341,7 +341,8 @@ class _GuessState extends State<_Guess> with SingleTickerProviderStateMixin {
     }
     final c = context.c;
     final event = _rounds[_round];
-    final word = statusWords[event.signal]!;
+    final word = statusWords[event.status]!;
+    final hoped = riseExpected.contains(event.status) ? ('rise', 'बढ़त') : ('fall', 'गिरावट');
     final later = widget.data.weekly
         ? context.t('${widget.data.outcomeCandles} weeks later', '${widget.data.outcomeCandles} हफ़्ते बाद')
         : context.t('${widget.data.outcomeCandles} trading days later', '${widget.data.outcomeCandles} कारोबारी दिन बाद');
@@ -355,8 +356,8 @@ class _GuessState extends State<_Guess> with SingleTickerProviderStateMixin {
               style: Type.small.copyWith(color: c.muted)),
           const SizedBox(height: 4),
           Text(
-            context.t('${widget.lesson.name} said “${word.$1}” here. Was the price higher or lower $later?',
-                '${widget.lesson.name} ने यहाँ “${word.$2}” कहा। $later दाम ऊपर था या नीचे?'),
+            context.t('${widget.lesson.name} read “${word.$1}” here. People often expect a ${hoped.$1} after that. Was the price higher or lower $later?',
+                '${widget.lesson.name} यहाँ “${word.$2}” था। ऐसे में लोग अक्सर ${hoped.$2} की उम्मीद करते हैं। $later दाम ऊपर था या नीचे?'),
             style: Type.title,
           ),
           const SizedBox(height: 18),
@@ -368,7 +369,7 @@ class _GuessState extends State<_Guess> with SingleTickerProviderStateMixin {
                 widget.data.close.sublist(event.index - _before, event.index + widget.data.outcomeCandles + 1),
                 _before,
                 Curves.easeInOutSine.transform(_reveal.value),
-                event.signal == 'Buy' ? c.cold : c.hot,
+                riseExpected.contains(event.status) ? c.cold : c.hot,
                 c,
               ),
             ),
@@ -544,10 +545,10 @@ class _Record extends StatelessWidget {
       const SizedBox(height: 18),
       Text(
         data.weekly
-            ? context.t('“Right” means the price moved the way the signal said over the next ${data.outcomeCandles} weeks. The past doesn’t tell you what comes next.',
-                '“सही” मतलब अगले ${data.outcomeCandles} हफ़्तों में दाम संकेत की दिशा में गया। बीता हुआ कल आने वाला कल नहीं बताता।')
-            : context.t('“Right” means the price moved the way the signal said over the next ${data.outcomeCandles} trading days. The past doesn’t tell you what comes next.',
-                '“सही” मतलब अगले ${data.outcomeCandles} कारोबारी दिनों में दाम संकेत की दिशा में गया। बीता हुआ कल आने वाला कल नहीं बताता।'),
+            ? context.t('“Right” means the price rose after “Up” or fell after “Down”, over the next ${data.outcomeCandles} weeks. The past doesn’t tell you what comes next.',
+                '“सही” मतलब अगले ${data.outcomeCandles} हफ़्तों में दाम “ऊपर” के बाद चढ़ा या “नीचे” के बाद गिरा। बीता हुआ कल आने वाला कल नहीं बताता।')
+            : context.t('“Right” means the price rose after “Low” or fell after “High”, over the next ${data.outcomeCandles} trading days. The past doesn’t tell you what comes next.',
+                '“सही” मतलब अगले ${data.outcomeCandles} कारोबारी दिनों में दाम “कम” के बाद चढ़ा या “ज़्यादा” के बाद गिरा। बीता हुआ कल आने वाला कल नहीं बताता।'),
         style: Type.small.copyWith(color: c.muted),
       ),
     ]);
