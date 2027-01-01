@@ -68,7 +68,10 @@ Together they give nine verdicts, which are the nine tiles in the app. The group
 `lib/core/words.dart`.
 
 Neither reading predicts prices. `backtest.py` checks this on past data, and the app says
-so where it shows a reading.
+so where it shows a reading. Many signals that agree did no better than a few, because
+they come from the same prices. So the app never counts signals up into a rating. "Before
+you decide" on each stock page puts the price, the company and the reader's own plans next
+to each other instead.
 
 ## Test it
 

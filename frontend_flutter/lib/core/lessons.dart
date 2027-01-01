@@ -228,7 +228,7 @@ const basics = [
   ),
 ];
 
-const signals = [
+const signals = <Lesson>[
   SignalLesson(
     id: 'rsi',
     name: 'RSI',
@@ -324,9 +324,43 @@ const signals = [
       'यह सिर्फ़ यह देखता है कि हर हफ़्ता कहाँ बंद हुआ। बहुत भारी सौदों वाला एक हफ़्ता इसे महीनों तक झुका सकता है।'
     ),
   ),
+  BasicLesson(
+    id: 'together',
+    label: ('Using signals together', 'संकेतों को साथ देखना'),
+    question: ('Is one signal enough?', 'क्या एक संकेत काफ़ी है?'),
+    idea: (
+      'No. But nine that agree may not be enough either. If nine friends all read the same review of a film, you got one opinion, not nine. Signals made from the same past prices are like that.',
+      'नहीं। पर नौ संकेत एक ही बात कहें, तो भी शायद काफ़ी न हों। अगर नौ दोस्तों ने फ़िल्म का एक ही रिव्यू पढ़ा हो, तो आपको एक राय मिली, नौ नहीं। एक ही पुराने दामों से बने संकेत भी ऐसे ही हैं।'
+    ),
+    play: (
+      'Drag up to make more signals say up. The bar is how often the price was higher a month later. The dashed line is any day, whatever they said. From 30 large stocks over five years.',
+      'ऊपर खींचें, ताकि ज़्यादा संकेत “ऊपर” कहें। पट्टी बताती है कि एक महीने बाद दाम कितनी बार ऊपर था। टूटी रेखा किसी भी दिन का हिसाब है, संकेत चाहे जो कहें। पाँच साल, 30 बड़े शेयर।'
+    ),
+    keep: ('Don’t ask the same question twice. Ask a different one.', 'एक ही सवाल दोबारा नहीं, अलग सवाल पूछें।'),
+    but: (
+      'In the chart, prices rose more often when few signals said up. That is no reason to pick falling shares. All 30 companies are large today. The ones that fell and never came back are not in the list.',
+      'चार्ट में दाम तब ज़्यादा बार चढ़ा जब कम संकेत “ऊपर” कह रहे थे। यह गिरते शेयर चुनने की वजह नहीं है। ये सभी 30 कंपनियाँ आज बड़ी हैं। जो गिरीं और कभी नहीं उठीं, वे इस सूची में नहीं हैं।'
+    ),
+    check: Check(
+      (
+        'A share’s signals all say up. But the company has lost more money every year. What do you do with that?',
+        'एक शेयर के सारे संकेत “ऊपर” कहते हैं। पर कंपनी का घाटा हर साल बढ़ रहा है। अब आप क्या करेंगे?'
+      ),
+      [
+        ('Go with the signals, there are more of them', 'संकेतों की मानेंगे, वे ज़्यादा हैं'),
+        ('Find out why the two disagree', 'पता करेंगे कि दोनों अलग बात क्यों कह रहे हैं'),
+        ('Check the signals again tomorrow', 'कल संकेत फिर से देखेंगे'),
+      ],
+      right: 1,
+      why: (
+        'When two kinds of evidence disagree, that is the thing to look into. Counting signals would have hidden it.',
+        'जब दो तरह के सबूत अलग बात कहें, तो जाँचने की चीज़ वही है। सिर्फ़ संकेत गिनने से यह छिप जाता।'
+      ),
+    ),
+  ),
 ];
 
 /// In the order they are meant to be done.
 const List<Lesson> lessons = [...basics, ...signals];
 
-SignalLesson? lessonFor(String indicator) => signals.where((l) => l.indicator == indicator).firstOrNull;
+SignalLesson? lessonFor(String indicator) => signals.whereType<SignalLesson>().where((l) => l.indicator == indicator).firstOrNull;

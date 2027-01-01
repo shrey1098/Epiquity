@@ -217,6 +217,10 @@ class _Glyph extends CustomPainter {
         canvas.drawRect(Rect.fromLTRB(0, h * 0.4, w, h), ball);
         canvas.restore();
         canvas.drawCircle(Offset(w * 0.5, h * 0.88), 4, ball);
+      case 'together':
+        for (var i = 0; i < 9; i++) {
+          canvas.drawCircle(Offset(w * (0.24 + i % 3 * 0.26), h * (0.76 - i ~/ 3 * 0.26)), 8, i < 7 ? ball : fill(c.line));
+        }
       case 'rsi':
         final at = Offset(w / 2, h * 0.27);
         for (final x in [w * 0.17, w * 0.83]) {

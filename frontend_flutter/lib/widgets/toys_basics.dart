@@ -255,3 +255,49 @@ class _Leak extends StatelessWidget {
     );
   }
 }
+
+/// Nine trend signals. The more of them say up, the more often the price should rise, if
+/// agreement meant anything.
+class _Agree extends StatelessWidget {
+  const _Agree();
+
+  /// Of 100 past cases with 0, 1, 2... signals up, how many were higher 20 trading days
+  /// later, and how many were on any day. From epiquity_stock_api/backtest.py.
+  static const _rose = [61, 60, 61, 52, 58, 54, 58, 53, 54, 51], _any = 56;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return _Dial(
+      start: 2 / 9,
+      steps: 9,
+      reading: (value) {
+        final up = (value * 9).round();
+        return (
+          context.t('Signals saying up', '“ऊपर” वाले संकेत'),
+          '$up',
+          context.t('${_rose[up]} times in 100, it rose.', '100 में ${_rose[up]} बार चढ़ा।'),
+        );
+      },
+      draw: (canvas, size, value) {
+        final up = (value * 9).round();
+        final top = size.height * 0.08, bottom = size.height * 0.92, tall = bottom - top;
+        final right = size.width - 24, left = right - math.min(size.width * 0.2, 96), dots = left - 28;
+        for (var i = 0; i < 9; i++) {
+          final at = Offset(dots, bottom - tall * (i + 0.5) / 9);
+          canvas.drawCircle(at, math.min(10, tall / 26), Paint()..color = i < up ? c.accent : c.raised);
+        }
+        final glass = RRect.fromLTRBR(left, top, right, bottom, const Radius.circular(14));
+        canvas.drawRRect(glass, Paint()..color = c.raised);
+        canvas.save();
+        canvas.clipRRect(glass);
+        canvas.drawRect(Rect.fromLTRB(left, bottom - tall * _rose[up] / 100, right, bottom), Paint()..color = c.muted);
+        canvas.restore();
+        final line = bottom - tall * _any / 100;
+        for (var x = left - 10; x < right + 10; x += 9) {
+          canvas.drawLine(Offset(x, line), Offset(math.min(x + 4.5, right + 10), line), _stroke(c.text, 2.5));
+        }
+      },
+    );
+  }
+}

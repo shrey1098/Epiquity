@@ -15,6 +15,7 @@ import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/guess.dart';
 import '../widgets/lesson_frame.dart';
+import '../widgets/sides.dart';
 import 'hold_screen.dart';
 
 /// A lesson in three steps: feel the idea, commit to a guess about something real, then
@@ -59,6 +60,7 @@ class _BasicScreenState extends State<BasicScreen> {
               'why' => _Why(onDone: _done),
               'basket' => _Fifty(onDone: _done),
               'dear' => _Dear(widget.stock, onDone: _done),
+              'together' => _Another(widget.stock, onDone: _done),
               _ => _Wait(onDone: _done),
             },
           _ => _Keep(widget.lesson, onDone: _done),
@@ -698,6 +700,78 @@ class _DearState extends State<_Dear> {
               ]),
             ),
           );
+        },
+      );
+}
+
+// Signals together
+
+/// One more thing to look at after the trend signals. Then every side of the stock.
+class _Another extends StatefulWidget {
+  const _Another(this.stock, {required this.onDone});
+
+  final Stock stock;
+  final VoidCallback onDone;
+
+  @override
+  State<_Another> createState() => _AnotherState();
+}
+
+class _AnotherState extends State<_Another> {
+  static const _right = 1;
+  int? _chosen;
+
+  Future<(Json, Json?)> _load() async {
+    final api = context.appNow.api;
+    final [details, accounts] = await Future.wait<Json?>([api.details(widget.stock.symbol), api.accounts(widget.stock.symbol)]);
+    return (details!['Numbers'] as Json, accounts);
+  }
+
+  @override
+  Widget build(BuildContext context) => Loader<(Json, Json?)>(
+        height: 420,
+        load: _load,
+        builder: (context, loaded) {
+          final (numbers, accounts) = loaded;
+          final position = Position(numbers['position']);
+          final Reading(:up, :total) = position.trend;
+          final name = widget.stock.ticker;
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              total == 0
+                  ? context.t('$name is too new for trend signals. What could still tell you something about it?', '$name ट्रेंड संकेतों के लिए बहुत नया है। फिर भी क्या देखकर कुछ पता चल सकता है?')
+                  : context.t('$up of $total trend signals say $name has been going up. You can look at one more thing. Which tells you the most that’s new?',
+                      '$total में से $up ट्रेंड संकेत कहते हैं कि $name ऊपर जा रहा है। आप एक चीज़ और देख सकते हैं। सबसे ज़्यादा नई बात किससे पता चलेगी?'),
+              style: Type.title,
+            ),
+            const SizedBox(height: 18),
+            Answers(
+              [
+                context.t('One more trend signal', 'एक और ट्रेंड संकेत'),
+                context.t('What the company earns', 'कंपनी कितना कमाती है'),
+                context.t('The same signals tomorrow', 'कल यही संकेत'),
+              ],
+              right: _right,
+              chosen: _chosen,
+              onChoose: (i) {
+                i == _right ? HapticFeedback.heavyImpact() : HapticFeedback.vibrate();
+                setState(() => _chosen = i);
+                widget.onDone();
+              },
+            ),
+            if (_chosen != null) ...[
+              const SizedBox(height: 14),
+              _Answer(
+                title: context.t('Look from another side.', 'दूसरी तरफ़ से देखें।'),
+                body: context.t('Signals only know past prices and trades. They can’t see profits, news, or your plans. Here is $name from three sides. None of them tells you what the price will do next.',
+                    'संकेत सिर्फ़ पुराने दाम और सौदे जानते हैं। वे मुनाफ़ा, ख़बरें या आपकी योजना नहीं देख सकते। यह रहा $name, तीन तरफ़ से। इनमें से कोई नहीं बताता कि दाम आगे कहाँ जाएगा।'),
+                more: Padding(
+                  padding: const EdgeInsets.only(top: 24),
+                  child: Sides(position: position, price: Price(numbers['price']).value, accounts: accounts),
+                ),
+              ),
+            ],
+          ]);
         },
       );
 }

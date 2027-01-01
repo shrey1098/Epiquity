@@ -204,7 +204,8 @@ class _LoaderState<T> extends State<Loader<T>> {
         builder: (context, snapshot) {
           final frame = widget.frame ?? (child) => child;
           if (snapshot.connectionState != ConnectionState.done) return frame(LoadingBlock(height: widget.height));
-          if (snapshot.hasData) return widget.builder(context, snapshot.data as T);
+          // Not hasData, which is false for a result that is null on purpose
+          if (!snapshot.hasError) return widget.builder(context, snapshot.data as T);
           final error = snapshot.error;
           if (error is! ApiException) throw error!;
           return widget.onError?.call(error) ??

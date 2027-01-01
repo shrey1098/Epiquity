@@ -63,6 +63,7 @@ class FakeServer {
     final body = request.body.isEmpty ? null : jsonDecode(request.body) as Map;
     final spark = [for (var i = 0; i < 60; i++) 100.0 + i % 7];
     Object data;
+    if (path == 'stockdata/financials' && request.url.queryParameters['symbol'] == 'NEW.NS') return http.Response('{"message":"none"}', 404);
     switch (path) {
       case 'register/methods':
         data = {'google': false};
@@ -121,6 +122,7 @@ class FakeServer {
             _ => {'yearEnd': '2026-03-31', 'profit': 24.707, 'dividend': 10, 'shares': 3.6e9},
           },
           'years': [
+            {'year': 2025, 'revenue': 2.5e12, 'profit': 5.0e11},
             {'year': 2026, 'revenue': 2.7e12, 'profit': 4.9e11}
           ],
           'incomeStatement': {'Total Revenue': '2,700'},

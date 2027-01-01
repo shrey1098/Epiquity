@@ -25,7 +25,7 @@ void openLesson(BuildContext context, Lesson lesson, Stock stock) => Navigator.o
 
 /// The one after this in the same course.
 Lesson? _after(Lesson lesson) {
-  final course = lesson is BasicLesson ? basics : signals;
+  final course = basics.contains(lesson) ? basics : signals;
   return course.skip(course.indexOf(lesson) + 1).firstOrNull;
 }
 

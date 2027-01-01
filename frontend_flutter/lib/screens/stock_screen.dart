@@ -17,6 +17,7 @@ import '../widgets/position_map.dart';
 import '../widgets/price_chart.dart';
 import '../widgets/ridge.dart';
 import '../widgets/rolling_number.dart';
+import '../widgets/sides.dart';
 import 'hold_screen.dart';
 
 /// [from] is the shape that was tapped, for the page to open out of.
@@ -101,7 +102,12 @@ class _StockScreenState extends State<StockScreen> {
 
   Future<Json> _loadDetails() async {
     final Json data = (await context.appNow.api.details(widget.stock.symbol))['Numbers'];
-    if (mounted) setState(() => _position = Position(data['position']));
+    if (mounted) {
+      setState(() {
+        _position = Position(data['position']);
+        _price ??= Price(data['price']);
+      });
+    }
     return data;
   }
 
@@ -155,11 +161,13 @@ class _StockScreenState extends State<StockScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 44),
               child: PageColumn(
-                child: Loader<Json>(
+                child: Loader<Json?>(
                   height: 260,
-                  load: () => context.appNow.api.financials(widget.stock.symbol),
-                  onError: (e) => e.status == 404 ? const SizedBox.shrink() : null,
-                  builder: (context, data) => _Money(data),
+                  load: () => context.appNow.api.accounts(widget.stock.symbol),
+                  builder: (context, accounts) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (accounts != null) ...[_Money(accounts), const SizedBox(height: 44)],
+                    if (_position case final position?) _Decide(widget.stock, position, _price!.value, accounts),
+                  ]),
                 ),
               ),
             ),
@@ -323,6 +331,14 @@ class _Standing extends StatelessWidget {
       const SizedBox(height: 44),
       PageColumn(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(context.t('No signal is enough by itself', 'कोई भी संकेत अकेले काफ़ी नहीं'), style: Type.title),
+          const SizedBox(height: 6),
+          Text(
+            context.t('All of these come from past prices and trades. When many agree, that is still one kind of evidence.',
+                'ये सब पुराने दामों और सौदों से बने हैं। कई संकेत एक ही बात कहें, तब भी यह एक ही तरह का सबूत है।'),
+            style: Type.body.copyWith(fontSize: 18),
+          ),
+          const SizedBox(height: 30),
           _Group(
             title: context.t('Trend, over months', 'रुझान, महीनों का'),
             reading: position.trend,
@@ -365,6 +381,37 @@ class _Standing extends StatelessWidget {
       ),
     ]);
   }
+}
+
+/// The signals next to everything they cannot see.
+class _Decide extends StatelessWidget {
+  const _Decide(this.stock, this.position, this.price, this.accounts);
+
+  final Stock stock;
+  final Position position;
+  final double price;
+  final Json? accounts;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(context.t('Before you decide', 'फ़ैसला करने से पहले'), style: Type.title),
+        const SizedBox(height: 6),
+        Text(
+          context.t('Look from all three sides. If two of them disagree, find out why.', 'तीनों तरफ़ से देखें। अगर दो अलग बात कहें, तो पता करें क्यों।'),
+          style: Type.body.copyWith(fontSize: 18),
+        ),
+        const SizedBox(height: 20),
+        Sides(position: position, price: price, accounts: accounts),
+        const SizedBox(height: 18),
+        SizedBox(
+          width: double.infinity,
+          child: PrimaryButton(
+            context.t('Why one signal isn’t enough', 'एक संकेत काफ़ी क्यों नहीं'),
+            quiet: true,
+            onTap: () => openLesson(context, lessons.firstWhere((l) => l.id == 'together'), stock),
+          ),
+        ),
+      ]);
 }
 
 /// An invitation to feel five years of this stock with a thumb. Marigold is the colour of

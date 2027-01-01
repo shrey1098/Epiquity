@@ -35,6 +35,7 @@ class LessonToy extends StatelessWidget {
             'basket' => const _Basket(),
             'dear' => const _Years(),
             'costs' => const _Leak(),
+            'together' => const _Agree(),
             'rsi' => const _RubberBand(),
             'macd' => const _Runners(),
             'stochastic' => const _Lift(),

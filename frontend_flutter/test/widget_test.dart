@@ -185,6 +185,30 @@ void main() {
     }
   });
 
+  testWidgets('no signal stands alone: the lesson, and the three sides of a stock', (tester) async {
+    for (final (symbol, name, profit, years) in [
+      ('TCS.NS', 'TCS', 'No, it fell 2.0%', '100 years'),
+      ('LOSS.NS', 'LOSS', 'No, it fell 2.0%', 'There was no profit to compare with'),
+      ('NEW.NS', 'NEW', 'No accounts to show', 'No accounts to show'),
+    ]) {
+      final state = await open(tester, FakeServer(watched: [symbol]), knowsBasics: true);
+      await tapText(tester, name);
+      expect(find.text('No signal is enough by itself', skipOffstage: false), findsOneWidget);
+      await tapText(tester, 'Why one signal isn’t enough');
+      await tapText(tester, 'Try it for real');
+      expect(find.textContaining('6 of 9 trend signals say $name'), findsOneWidget);
+      await tapText(tester, 'One more trend signal');
+      for (final words in ['Up', 'Yes, it fell fast', profit, years]) {
+        expect(find.text(words), findsWidgets);
+      }
+      await tapText(tester, 'Check yourself');
+      await tapText(tester, 'Find out why the two disagree');
+      await tapText(tester, 'Finish');
+      expect(state.isDone('together'), isTrue);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('the news round marks the real direction of each day', (tester) async {
     await open(tester, FakeServer());
     await tapText(tester, 'Learn');
@@ -210,7 +234,7 @@ void main() {
 
   test('every lesson has its own id, and every check a right answer', () {
     expect({for (final l in lessons) l.id}, hasLength(lessons.length));
-    for (final l in basics) {
+    for (final l in lessons.whereType<BasicLesson>()) {
       expect(l.check.right, inInclusiveRange(0, l.check.answers.length - 1));
     }
   });
@@ -268,6 +292,17 @@ void main() {
       await tester.drag(page.last, const Offset(0, 3000));
       await settle(tester);
       expect(find.text(hindi ? 'RSI सीखें' : 'Learn RSI'), findsOneWidget);
+    });
+
+    testWidgets('using signals together fits $name', (tester) async {
+      await open(tester, FakeServer(), size: size, textScale: scale, hindi: hindi);
+      await tapText(tester, 'TCS');
+      for (final next in hindi
+          ? ['एक संकेत काफ़ी क्यों नहीं', 'असल में आज़माएँ', 'कंपनी कितना कमाती है', 'ख़ुद को परखें', 'पता करेंगे कि दोनों अलग बात क्यों कह रहे हैं', 'पूरा करें']
+          : ['Why one signal isn’t enough', 'Try it for real', 'What the company earns', 'Check yourself', 'Find out why the two disagree', 'Finish']) {
+        await tapText(tester, next);
+      }
+      expect(find.text(hindi ? 'फ़ैसला करने से पहले' : 'Before you decide', skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('lessons fit $name', (tester) async {

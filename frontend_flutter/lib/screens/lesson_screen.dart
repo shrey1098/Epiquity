@@ -542,6 +542,12 @@ class _Record extends StatelessWidget {
       Text(context.t('When it fools you', 'यह कब धोखा देता है'), style: Type.title),
       const SizedBox(height: 6),
       Text(context.t(lesson.fooled.$1, lesson.fooled.$2), style: Type.body.copyWith(fontSize: 18)),
+      const SizedBox(height: 10),
+      Text(
+        context.t('So never decide on ${lesson.name} alone. Look at the company and the news too.',
+            'इसलिए सिर्फ़ ${lesson.name} देखकर फ़ैसला न करें। कंपनी और ख़बरें भी देखें।'),
+        style: Type.body.copyWith(fontSize: 18),
+      ),
       const SizedBox(height: 18),
       Text(
         data.weekly

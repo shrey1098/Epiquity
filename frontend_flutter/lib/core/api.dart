@@ -71,18 +71,21 @@ class Api {
 
   Future<Json> details(String symbol) async => await _stock('allinfo', symbol);
 
-  Future<Json> financials(String symbol) async => await _stock('financials', symbol);
-
   /// Null for an index, a very new company, or one whose accounts Yahoo does not have.
-  Future<PerShare?> perShare(Stock stock) async {
+  Future<Json?> accounts(String symbol) async {
     try {
-      final [accounts as Json, now as Price] = await Future.wait([financials(stock.symbol), price(stock.symbol)]);
-      final Json? share = accounts['perShare'];
-      return share == null ? null : PerShare(stock, now.value, share);
+      return await _stock('financials', symbol);
     } on ApiException catch (e) {
       if (e.status == 404) return null;
       rethrow;
     }
+  }
+
+  /// Null when there are no yearly accounts.
+  Future<PerShare?> perShare(Stock stock) async {
+    final [books as Json?, now as Price] = await Future.wait([accounts(stock.symbol), price(stock.symbol)]);
+    final Json? share = books?['perShare'];
+    return share == null ? null : PerShare(stock, now.value, share);
   }
 
   Future<LessonData> lesson(String symbol, String indicator) async =>
