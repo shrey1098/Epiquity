@@ -259,8 +259,8 @@ const signals = <Lesson>[
     ),
     play: ('Drag the price and watch the gap open.', 'दाम को खींचें और फ़ासला खुलते देखें।'),
     read: (
-      'The signal line is MACD’s own average. When MACD is above it, the move up is gaining speed. Each point is one week.',
-      'सिग्नल लाइन MACD का अपना औसत है। जब MACD उसके ऊपर हो, तो ऊपर की चाल तेज़ हो रही है। हर बिंदु एक हफ़्ता है।'
+      'The signal line is MACD’s own average. When MACD is above it, recent weeks were stronger than the ones before. Each point is one week.',
+      'सिग्नल लाइन MACD का अपना औसत है। जब MACD उसके ऊपर हो, तो हाल के हफ़्ते पहले से मज़बूत रहे। हर बिंदु एक हफ़्ता है।'
     ),
     fooled: (
       'When a stock goes nowhere, the two lines cross again and again. Every cross looks like a signal, and most of them mean nothing.',

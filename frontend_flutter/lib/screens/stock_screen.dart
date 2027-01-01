@@ -302,6 +302,7 @@ class _Standing extends StatelessWidget {
     final position = Position(data['position']);
     final technicals = data['technical'] as Json;
     final verdict = verdicts[(position.trend.label, position.price.label)];
+    final then = data['monthAgo'] == null ? null : MonthAgo(data['monthAgo']);
     final day = data['today'] as Json, year = data['year'] as Json;
     final current = price?.value ?? (data['price']['price'] as num).toDouble();
 
@@ -338,10 +339,15 @@ class _Standing extends StatelessWidget {
                 'ये सब पुराने दामों और सौदों से बने हैं। कई संकेत एक ही बात कहें, तब भी यह एक ही तरह का सबूत है।'),
             style: Type.body.copyWith(fontSize: 18),
           ),
+          if (then != null) ...[
+            const SizedBox(height: 30),
+            _Since(then, current),
+          ],
           const SizedBox(height: 30),
           _Group(
             title: context.t('Trend, over months', 'रुझान, महीनों का'),
             reading: position.trend,
+            before: then?.position.trend,
             parts: (
               context.t('up', 'ऊपर'),
               context.t('flat', 'स्थिर'),
@@ -350,12 +356,14 @@ class _Standing extends StatelessWidget {
             colours: (c.up, c.down),
             names: _trendNames,
             technicals: technicals,
+            then: then,
             stock: stock,
           ),
           const SizedBox(height: 34),
           _Group(
             title: context.t('Price, over days', 'दाम, कुछ दिनों का'),
             reading: position.price,
+            before: then?.position.price,
             parts: (
               context.t('high', 'ज़्यादा'),
               context.t('middle', 'बीच में'),
@@ -364,6 +372,7 @@ class _Standing extends StatelessWidget {
             colours: (c.hot, c.cold),
             names: _priceNames,
             technicals: technicals,
+            then: then,
             stock: stock,
           ),
           const SizedBox(height: 40),
@@ -378,6 +387,38 @@ class _Standing extends StatelessWidget {
             ),
           ],
         ]),
+      ),
+    ]);
+  }
+}
+
+/// What the price did after the older readings below. They come first in time, so they can be
+/// checked. Today's cannot.
+class _Since extends StatelessWidget {
+  const _Since(this.then, this.price);
+
+  final MonthAgo then;
+  final double price;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = (price / then.price - 1) * 100;
+    final size = '${change.abs().toStringAsFixed(1)}%';
+    final date = day(then.date, hindi: context.app.hindi);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(
+        size == '0.0%'
+            ? context.t('The price is where it was 30 days ago.', 'दाम वहीं है जहाँ 30 दिन पहले था।')
+            : change > 0
+                ? context.t('The price rose $size in 30 days.', '30 दिनों में दाम $size चढ़ा।')
+                : context.t('The price fell $size in 30 days.', '30 दिनों में दाम $size गिरा।'),
+        style: Type.title,
+      ),
+      const SizedBox(height: 6),
+      Text(
+        context.t('It was ₹${rupees(then.price)} on $date. See what the signals said that day, next to today. One share in one month proves nothing either way.',
+            '$date को यह ₹${rupees(then.price)} था। देखें कि संकेतों ने उस दिन क्या कहा था, और आज क्या कहते हैं। एक शेयर का एक महीना कुछ साबित नहीं करता।'),
+        style: Type.body.copyWith(fontSize: 18),
       ),
     ]);
   }
@@ -465,21 +506,27 @@ class _Group extends StatefulWidget {
   const _Group({
     required this.title,
     required this.reading,
+    required this.before,
     required this.parts,
     required this.colours,
     required this.names,
     required this.technicals,
+    required this.then,
     required this.stock,
   });
 
   final String title;
   final Reading reading;
 
+  /// The same indicators 30 days ago.
+  final Reading? before;
+
   /// Words for up or high, for neither, and for down or low.
   final (String, String, String) parts;
   final (Color, Color) colours;
   final List<String> names;
   final Json technicals;
+  final MonthAgo? then;
   final Stock stock;
 
   @override
@@ -491,38 +538,12 @@ class _GroupState extends State<_Group> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
-    final _Group(:reading, :parts, :colours, :technicals) = widget;
+    final _Group(:reading, :before, :technicals) = widget;
     final names = [for (final name in widget.names) if (technicals[name] != null) name];
-    final votes = [
-      (reading.up, parts.$1, colours.$1),
-      (reading.total - reading.up - reading.down, parts.$2, c.line),
-      (reading.down, parts.$3, colours.$2),
-    ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(widget.title, style: Type.title),
-      if (reading.total > 0) ...[
-        const SizedBox(height: 12),
-        Row(children: [
-          for (final (i, (count, _, colour)) in votes.where((v) => v.$1 > 0).indexed) ...[
-            if (i > 0) const SizedBox(width: 3),
-            Expanded(
-              flex: count,
-              child: Container(height: 22, decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(6))),
-            ),
-          ],
-        ]),
-        const SizedBox(height: 8),
-        Wrap(spacing: 16, runSpacing: 2, children: [
-          for (final (count, words, colour) in votes)
-            if (count > 0)
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(width: 9, height: 9, decoration: BoxDecoration(color: colour, shape: BoxShape.circle)),
-                const SizedBox(width: 6),
-                Text('$count $words', style: Type.small),
-              ]),
-        ]),
-      ],
+      if (reading.total > 0) _votes(reading, before == null ? null : context.t('Today', 'आज')),
+      if (before != null && before.total > 0) _votes(before, context.t('30 days ago', '30 दिन पहले')),
       if (_open) const SizedBox(height: 10),
       AnimatedSize(
         duration: Duration(milliseconds: context.moves ? 320 : 1),
@@ -530,7 +551,7 @@ class _GroupState extends State<_Group> {
         alignment: Alignment.topCenter,
         child: Column(children: [
           if (_open)
-            for (final name in names) _IndicatorRow(name, technicals[name], widget.stock),
+            for (final name in names) _IndicatorRow(name, technicals[name], widget.then?.technicals[name], widget.stock),
           const SizedBox(height: 14, width: double.infinity),
         ]),
       ),
@@ -548,13 +569,49 @@ class _GroupState extends State<_Group> {
         ),
     ]);
   }
+
+  /// One bar of votes, and what its colours mean.
+  Widget _votes(Reading reading, String? when) {
+    final _Group(:parts, :colours) = widget;
+    final votes = [
+      (reading.up, parts.$1, colours.$1),
+      (reading.total - reading.up - reading.down, parts.$2, context.c.line),
+      (reading.down, parts.$3, colours.$2),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(height: when == null ? 12 : 14),
+      if (when != null) ...[Text(when, style: Type.strong), const SizedBox(height: 4)],
+      Row(children: [
+        for (final (i, (count, _, colour)) in votes.where((v) => v.$1 > 0).indexed) ...[
+          if (i > 0) const SizedBox(width: 3),
+          Expanded(
+            flex: count,
+            child: Container(height: 22, decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(6))),
+          ),
+        ],
+      ]),
+      const SizedBox(height: 8),
+      Wrap(spacing: 16, runSpacing: 2, children: [
+        for (final (count, words, colour) in votes)
+          if (count > 0)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 9, height: 9, decoration: BoxDecoration(color: colour, shape: BoxShape.circle)),
+              const SizedBox(width: 6),
+              Text('$count $words', style: Type.small),
+            ]),
+      ]),
+    ]);
+  }
 }
 
 class _IndicatorRow extends StatefulWidget {
-  const _IndicatorRow(this.name, this.indicator, this.stock);
+  const _IndicatorRow(this.name, this.indicator, this.before, this.stock);
 
   final String name;
   final Json indicator;
+
+  /// The same indicator 30 days ago.
+  final Json? before;
   final Stock stock;
 
   @override
@@ -568,7 +625,8 @@ class _IndicatorRowState extends State<_IndicatorRow> {
   Widget build(BuildContext context) {
     final c = context.c;
     final status = widget.indicator['status'] as String;
-    final value = widget.indicator['value'] as num?;
+    final before = widget.before;
+    final was = before == null ? null : statusWords[before['status']]!;
     final lesson = lessonFor(widget.name);
     final icon = const {'Up', 'High', 'Very high'}.contains(status)
         ? Icons.north_east_rounded
@@ -584,7 +642,16 @@ class _IndicatorRowState extends State<_IndicatorRow> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 54),
             child: Row(children: [
-              Expanded(child: Text(widget.name, style: Type.body)),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(widget.name, style: Type.body),
+                    if (was != null)
+                      Text(context.t('30 days ago: ${was.$1}', '30 दिन पहले: ${was.$2}'), style: Type.small.copyWith(color: c.muted)),
+                  ]),
+                ),
+              ),
               const SizedBox(width: 10),
               Icon(icon, size: 18, color: c.muted),
               const SizedBox(width: 5),
@@ -607,9 +674,13 @@ class _IndicatorRowState extends State<_IndicatorRow> {
             : Padding(
                 padding: const EdgeInsets.only(bottom: 18),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(context.t(widget.indicator['reason']['en'], widget.indicator['reason']['hi']), style: Type.body),
-                  if (value != null)
-                    Text(context.t('It reads ${_short(value)}.', 'अभी इसका मान ${_short(value)} है।'), style: Type.body.copyWith(color: c.muted)),
+                  if (before != null) Text(context.t('Today', 'आज'), style: Type.strong),
+                  _reason(widget.indicator),
+                  if (before != null && before['value'] != null) ...[
+                    const SizedBox(height: 10),
+                    Text(context.t('30 days ago', '30 दिन पहले'), style: Type.strong),
+                    _reason(before),
+                  ],
                   if (lesson != null) ...[
                     const SizedBox(height: 12),
                     PrimaryButton(
@@ -621,6 +692,15 @@ class _IndicatorRowState extends State<_IndicatorRow> {
               ),
       ),
       Container(height: 1, color: c.line.withValues(alpha: 0.6)),
+    ]);
+  }
+
+  Widget _reason(Json indicator) {
+    final value = indicator['value'] as num?;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(context.t(indicator['reason']['en'], indicator['reason']['hi']), style: Type.body),
+      if (value != null)
+        Text(context.t('Reading: ${_short(value)}', 'मान: ${_short(value)}'), style: Type.body.copyWith(color: context.c.muted)),
     ]);
   }
 

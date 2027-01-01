@@ -73,6 +73,10 @@ they come from the same prices. So the app never counts signals up into a rating
 you decide" on each stock page puts the price, the company and the reader's own plans next
 to each other instead.
 
+The price is the latest one. The signals are shown twice: today's, and those of the last
+trading day at least 30 days ago, worked out only from prices known by then. People can
+compare the older ones with what the price did since.
+
 ## Test it
 
 ```sh

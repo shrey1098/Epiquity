@@ -80,6 +80,20 @@ class Stock {
   ];
 }
 
+/// What the indicators read on the last trading day at least 30 days ago.
+class MonthAgo {
+  MonthAgo(Json j)
+      : date = DateTime.parse(j['date']),
+        price = (j['price'] as num).toDouble(),
+        technicals = j['technical'],
+        position = Position(j['position']);
+
+  final DateTime date;
+  final double price;
+  final Json technicals;
+  final Position position;
+}
+
 /// One indicator worked through on a stock's own history.
 class LessonData {
   LessonData(Json j)
@@ -114,7 +128,7 @@ class SignalEvent {
   final double change;
 
   bool get rose => change > 0;
-  
+
   /// Whether the price went the way people usually expect after this reading.
   bool get right => riseExpected.contains(status) ? change > 0 : change < 0;
 }

@@ -7,12 +7,16 @@ price: has it moved too fast lately?       score -1 (all say oversold) to 1 (all
 They are kept apart because the two kinds of indicator disagree by nature: a fast fall
 reads as "down" to one and "low" to the other.
 """
+import pandas as pd
+
 from util_technicals import DOWN, HIGH, LOW, NO_READING, PRICE, TREND, UP, VERY_HIGH, VERY_LOW, analyse
 
 # A share of the votes beyond this counts as a clear reading
 CLEAR = 1 / 3
 
 TRAIL_POINTS, TRAIL_STEP = 10, 2
+
+DAYS_BACK = 30
 
 
 def reading(technicals, names, words):
@@ -30,6 +34,20 @@ def position(technicals):
     trend = reading(technicals, TREND, ("Down", "Sideways", "Up"))
     price = reading(technicals, PRICE, ("Oversold", "Normal", "Overbought"))
     return {"trend": trend, "price": price}
+
+
+def month_ago(df, today):
+    """
+    What could be read on the last trading day at least 30 days before `today`, from the
+    prices known by then. None when the stock was too new.
+    """
+    past = df.loc[:today - pd.Timedelta(days=DAYS_BACK)]
+    technicals = analyse(past)
+    place = position(technicals)
+    if place["price"]["label"] is None:
+        return None
+    return {"date": past.index[-1].strftime("%Y-%m-%d"), "price": round(float(past["Close"].iloc[-1]), 2),
+            "technical": technicals, "position": place}
 
 
 def trail(df):

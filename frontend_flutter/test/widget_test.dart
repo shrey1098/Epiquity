@@ -185,6 +185,24 @@ void main() {
     }
   });
 
+  testWidgets('signals of today and of 30 days ago stand side by side', (tester) async {
+    await open(tester, FakeServer());
+    await tapText(tester, 'TCS');
+    expect(find.text('The price fell 5.0% in 30 days.', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('₹2,600.00 on 2 Dec 2026', skipOffstage: false), findsOneWidget);
+    await tapText(tester, 'See all 1 indicators');
+    expect(find.text('5 up'), findsOneWidget);
+    expect(find.text('6 up'), findsOneWidget);
+    expect(find.text('30 days ago: Flat'), findsOneWidget);
+    await tapText(tester, 'MACD');
+    expect(find.text('Reading: 25.0'), findsNWidgets(2));
+    await tester.pumpWidget(const SizedBox());
+
+    await open(tester, FakeServer(watched: ['NEW.NS']));
+    await tapText(tester, 'NEW');
+    expect(find.textContaining('30 days', skipOffstage: false), findsNothing);
+  });
+
   testWidgets('no signal stands alone: the lesson, and the three sides of a stock', (tester) async {
     for (final (symbol, name, profit, years) in [
       ('TCS.NS', 'TCS', 'No, it fell 2.0%', '100 years'),

@@ -296,11 +296,11 @@ def kstOscillator(close):
 
 def macd_signal(macd, average):
     if macd > average:
-        return signal(macd, UP, "MACD is above its signal line: the move up has gained speed.",
-                      "MACD अपनी सिग्नल लाइन से ऊपर है: ऊपर की चाल तेज़ हुई है।")
+        return signal(macd, UP, "MACD is above its signal line: recent weeks were stronger than the ones before.",
+                      "MACD अपनी सिग्नल लाइन से ऊपर है: हाल के हफ़्ते पहले से मज़बूत रहे।")
     if macd < average:
-        return signal(macd, DOWN, "MACD is below its signal line: the move down has gained speed.",
-                      "MACD अपनी सिग्नल लाइन से नीचे है: नीचे की चाल तेज़ हुई है।")
+        return signal(macd, DOWN, "MACD is below its signal line: recent weeks were weaker than the ones before.",
+                      "MACD अपनी सिग्नल लाइन से नीचे है: हाल के हफ़्ते पहले से कमज़ोर रहे।")
     return signal(macd, FLAT, "MACD is level with its signal line.", "MACD अपनी सिग्नल लाइन के बराबर है।")
 
 

@@ -87,6 +87,7 @@ def test_allinfo_and_summary():
     summary = client.get("/api/stocks/ITC.NS/summary").json()
     assert len(info["technical"]) == 16 and len(info["position"]["trail"]) == 10
     assert info["year"]["low"] <= info["today"]["low"]
+    assert info["monthAgo"] is None or set(info["monthAgo"]["technical"]) == set(info["technical"])
     assert len(summary["spark"]) == 60 and summary["position"]["trend"] == info["position"]["trend"]
 
 

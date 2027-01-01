@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from databaseTask import write_to_db
 from lessons import LESSONS, get_lesson
-from position import position, trail
+from position import month_ago, position, trail
 from util_financials import get_stock_fins
 from util_stocks import StockDataError, get_history, get_stock_price_current, get_stock_price_range
 from util_technicals import HISTORY_DAYS, analyse, get_stock_tech
@@ -86,7 +86,8 @@ def get_stock_summary(symbol: str):
 @app.get("/api/stocks/{symbol}/allinfo")
 def get_stock_allinfo(symbol: str):
     """
-    Everything about today except the financials, which are slower to load.
+    Everything about today except the financials, which are slower to load. And the same
+    readings from a month ago, to compare with what the price did since.
     """
     history = get_history(symbol, HISTORY_DAYS)
     technicals = analyse(history)
@@ -98,6 +99,7 @@ def get_stock_allinfo(symbol: str):
         "year": {"high": year["High"].max(), "low": year["Low"].min()},
         "technical": technicals,
         "position": {**position(technicals), "trail": trail(history)},
+        "monthAgo": month_ago(history, pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None).normalize()),
     }
 
 

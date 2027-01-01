@@ -1,7 +1,8 @@
 import numpy as np
+import pandas as pd
 import pytest
 
-from position import position, trail
+from position import month_ago, position, trail
 from test_technicals import candles, random_walk
 from util_technicals import MIN_CANDLES, NO_READING, PRICE, TREND, analyse
 
@@ -37,6 +38,24 @@ def test_trail_ends_at_todays_position():
     today = position(analyse(df))
     points = trail(df)
     assert len(points) == 10 and points[-1] == [today["price"]["score"], today["trend"]["score"]]
+
+
+def test_month_ago_knows_nothing_that_came_later():
+    df = random_walk()
+    today = df.index[-1]
+    past = month_ago(df, today)
+    known = df.loc[:today - pd.Timedelta(days=30)]
+    assert past["date"] == known.index[-1].strftime("%Y-%m-%d")
+    assert past["position"] == position(analyse(known))
+    crash = df.copy()
+    crash.loc[crash.index > known.index[-1]] *= 0.5
+    assert repr(month_ago(crash, today)) == repr(past)
+
+
+def test_month_ago_of_a_new_listing():
+    for days in (10, MIN_CANDLES):
+        df = random_walk(days=days)
+        assert month_ago(df, df.index[-1]) is None
 
 
 def test_trail_of_a_new_listing():

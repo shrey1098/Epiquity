@@ -97,6 +97,17 @@ class FakeServer {
       case 'stockdata/allinfo':
         data = {
           'Numbers': {
+            'monthAgo': request.url.queryParameters['symbol'] == 'NEW.NS'
+                ? null
+                : {
+                    'date': '2026-12-02',
+                    'price': 2600.0,
+                    'technical': {'MACD': _indicator('Flat'), 'Relative Strength Index': _indicator('High')},
+                    'position': {
+                      'trend': {'label': 'Up', 'score': 0.5, 'up': 5, 'down': 0, 'total': 9},
+                      'price': {'label': 'Overbought', 'score': 0.5, 'up': 3, 'down': 0, 'total': 6},
+                    },
+                  },
             'price': price(2470.7, -21.7),
             'today': {'low': 2444.9, 'high': 2496.0},
             'year': {'low': 1976.8, 'high': 3350.0},
